@@ -1,3 +1,6 @@
+use crate::ui::{
+    Button, ButtonStyle, Heading, HeadingLevel, InputKind, Notice, NoticeKind, Panel, TextField,
+};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -276,14 +279,14 @@ pub fn Users() -> Element {
     rsx! {
         main { id: "main", class: "dashboard interior-page users-page", tabindex: "-1", "data-navigation-page": "/users",
             document::Title { "Lavemill · Users" }
-            h1 { "Users" }
+            Heading { level: HeadingLevel::Page, "Users" }
             match result.as_ref() {
                 Some(Ok(accounts)) => rsx! {
                     div { class: "user-list",
                         div { class: "users-toolbar",
                             div { class: "user-selector",
                                 label { r#for: "users-account", "User" }
-                                crate::select_field::SelectField {
+                                crate::ui::SelectField {
                                     id: "users-account",
                                     label: "User",
                                     placeholder: "Choose a user",
@@ -301,8 +304,8 @@ pub fn Users() -> Element {
                                     },
                                 }
                             }
-                            button {
-                                id: "users-add-action", class: "primary-button", r#type: "button",
+                            Button {
+                                id: "users-add-action", style: ButtonStyle::Primary,
                                 aria_expanded: adding(), aria_controls: "users-workspace", disabled: pending() || adding(),
                                 onclick: move |_| {
                                     if !*pending.peek() {
@@ -313,11 +316,11 @@ pub fn Users() -> Element {
                                 "Add user"
                             }
                         }
-                        if added() { p { class: "form-feedback", role: "status", "User added." } }
+                        if added() { Notice { kind: NoticeKind::Success, "User added." } }
                         div { id: "users-workspace",
                             if adding() {
-                                section { class: "user-add-card add-task-panel surface-panel",
-                                    h2 { "Add user" }
+                                Panel { class: "user-add-card add-task-panel",
+                                    Heading { "Add user" }
                                     UserDetails { on_created: move |user: User| {
                                         let id = user.id;
                                         directory.insert(user);
@@ -326,7 +329,7 @@ pub fn Users() -> Element {
                                         added.set(true);
                                         focus_after_add.set(Some("users-account"));
                                     } }
-                                    button { class: "secondary-button users-cancel-add", r#type: "button", disabled: pending(),
+                                    Button { style: ButtonStyle::Secondary, class: "users-cancel-add", disabled: pending(),
                                         onclick: move |_| {
                                             if !*pending.peek() {
                                                 adding.set(false);
@@ -337,23 +340,23 @@ pub fn Users() -> Element {
                                     }
                                 }
                             } else if let Some(user) = accounts.iter().find(|user| Some(user.id) == selected()) {
-                                section { key: "{user.id}", class: "user-account-card add-task-panel surface-panel", aria_labelledby: "user-account-title",
+                                Panel { key: "{user.id}", class: "user-account-card add-task-panel", aria_labelledby: "user-account-title",
                                     header { class: "users-card-heading",
-                                        h2 { id: "user-account-title", "{user.first_name} {user.last_name}" }
+                                        Heading { id: "user-account-title", "{user.first_name} {user.last_name}" }
                                         if user.is_admin { p { "Your admin account" } }
                                     }
                                     div { class: "user-account-sections",
                                         section {
-                                            h3 { "Account details" }
+                                            Heading { level: HeadingLevel::Subsection, "Account details" }
                                             UserDetails { user: user.clone(), on_created: |_| {} }
                                         }
                                         section { class: "user-profiles",
-                                            h3 { "Linked profiles" }
+                                            Heading { level: HeadingLevel::Subsection, "Linked profiles" }
                                             PlexProfileForm { id: user.id, initial: user.plex_profile_id, profiles }
                                             SteamProfileForm { id: user.id, initial: user.steam_id.clone() }
                                         }
                                         section { class: "user-password-reset",
-                                            h3 { "Reset password" }
+                                            Heading { level: HeadingLevel::Subsection, "Reset password" }
                                             PasswordReset { id: user.id, is_admin: user.is_admin }
                                         }
                                     }
@@ -362,7 +365,7 @@ pub fn Users() -> Element {
                         }
                     }
                 },
-                Some(Err(_)) => rsx! { p { class: "form-error", role: "alert", "Could not load users. Check your session and reload." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Error, "Could not load users. Check your session and reload." } },
                 None => rsx! { p { "Loading users…" } },
             }
         }
@@ -453,14 +456,14 @@ fn PlexProfileForm(
             }
         },
             label { r#for: "plex-profile-{id}", "Plex profile" }
-            crate::select_field::SelectField { id: format!("plex-profile-{id}"), label: "Plex profile", value, options,
+            crate::ui::SelectField { id: format!("plex-profile-{id}"), label: "Plex profile", value, options,
                 disabled: submission.disabled() || (choices.is_empty() && saved().is_none()),
                 on_change: move |value: String| selected.set(value.parse().ok()),
             }
             if let Some(hint) = hint {
                 p { "{hint}" }
             }
-            button { class: "undo-button", r#type: "submit", disabled: submission.disabled() || !can_save, "Save Plex profile" }
+            Button { style: ButtonStyle::Quiet, submit: true, disabled: submission.disabled() || !can_save, "Save Plex profile" }
             FormNotice { notice: (submission.notice)() }
         }
     }
@@ -489,13 +492,11 @@ fn SteamProfileForm(id: i64, initial: Option<String>) -> Element {
                 submission.report(result, "Steam profile saved.");
             }
         },
-            label { r#for: "steam-id-{id}", "SteamID64" }
-            input { id: "steam-id-{id}", inputmode: "numeric", value: "{input}",
-                aria_describedby: "steam-id-help-{id}", disabled: submission.disabled(),
-                oninput: move |event| input.set(event.value()),
+            TextField { id: "steam-id-{id}", label: "SteamID64", inputmode: "numeric", value: "{input}",
+                description: "Link at the member’s request to share their visible playing activity with the household. Clear the field and save to unlink.", disabled: submission.disabled(),
+                oninput: move |event: FormEvent| input.set(event.value()),
             }
-            p { id: "steam-id-help-{id}", "Link at the member’s request to share their visible playing activity with the household. Clear the field and save to unlink." }
-            button { class: "undo-button", r#type: "submit",
+            Button { style: ButtonStyle::Quiet, submit: true,
                 disabled: submission.disabled() || input().trim() == saved(), "Save Steam profile"
             }
             FormNotice { notice: (submission.notice)() }
@@ -560,20 +561,17 @@ fn UserDetails(#[props(default)] user: Option<User>, on_created: EventHandler<Us
                 submission.report(result, "Details saved.");
             }
         },
-            label { r#for: "{form_id}-username", "Username" }
-            input { id: "{form_id}-username", name: "username", autocomplete: "off", value: "{username}", required: true, maxlength: "40", autocapitalize: "none", spellcheck: "false", readonly: (submission.pending)(),
-                onmounted: move |event| async move { if id.is_none() { let _ = event.set_focus(true).await; } },
-                oninput: move |event| username.set(event.value()) }
-            label { r#for: "{form_id}-first", "First name" }
-            input { id: "{form_id}-first", name: "first_name", autocomplete: "off", value: "{first}", required: true, maxlength: "80", readonly: (submission.pending)(),
-                oninput: move |event| first.set(event.value()) }
-            label { r#for: "{form_id}-last", "Last name" }
-            input { id: "{form_id}-last", name: "last_name", autocomplete: "off", value: "{last}", required: true, maxlength: "80", readonly: (submission.pending)(),
-                oninput: move |event| last.set(event.value()) }
+            TextField { id: "{form_id}-username", label: "Username", name: "username", autocomplete: "off", value: "{username}", required: true, maxlength: "40", autocapitalize: "none", spellcheck: false, readonly: (submission.pending)(),
+                onmounted: move |event: MountedEvent| async move { if id.is_none() { let _ = event.set_focus(true).await; } },
+                oninput: move |event: FormEvent| username.set(event.value()) }
+            TextField { id: "{form_id}-first", label: "First name", name: "first_name", autocomplete: "off", value: "{first}", required: true, maxlength: "80", readonly: (submission.pending)(),
+                oninput: move |event: FormEvent| first.set(event.value()) }
+            TextField { id: "{form_id}-last", label: "Last name", name: "last_name", autocomplete: "off", value: "{last}", required: true, maxlength: "80", readonly: (submission.pending)(),
+                oninput: move |event: FormEvent| last.set(event.value()) }
             if id.is_none() {
                 PasswordField { id: "new-user-password".to_owned(), label: "Password", password, readonly: (submission.pending)() }
             }
-            button { class: "primary-button", r#type: "submit", disabled: submission.disabled(),
+            Button { style: ButtonStyle::Primary, submit: true, disabled: submission.disabled(),
                 if id.is_some() { "Save details" } else { "Add user" }
             }
             FormNotice { notice: (submission.notice)() }
@@ -585,7 +583,7 @@ fn UserDetails(#[props(default)] user: Option<User>, on_created: EventHandler<Us
 fn PasswordReset(id: i64, is_admin: bool) -> Element {
     let mut password = use_signal(String::new);
     let submission = use_form_submission();
-    let navigator = use_navigator();
+    let navigator = crate::card_navigation::use_navigation();
     rsx! {
         form { class: "reset-form", method: "post", onmounted: move |_| submission.mounted(),
             onsubmit: move |event| {
@@ -597,7 +595,7 @@ fn PasswordReset(id: i64, is_admin: bool) -> Element {
                     if matches!(result, Ok(None)) {
                         password.set(String::new());
                         if is_admin {
-                            navigator.replace(crate::Route::Login { error: None });
+                            navigator.reset(crate::AppView::Login {}, None).await;
                             return;
                         }
                     }
@@ -605,7 +603,7 @@ fn PasswordReset(id: i64, is_admin: bool) -> Element {
                 }
             },
             PasswordField { id: format!("reset-password-{id}"), label: "New password", password, readonly: (submission.pending)() }
-            button { class: "undo-button", r#type: "submit", disabled: submission.disabled(), "Reset password" }
+            Button { style: ButtonStyle::Quiet, submit: true, disabled: submission.disabled(), "Reset password" }
             FormNotice { notice: (submission.notice)() }
         }
     }
@@ -619,10 +617,9 @@ fn PasswordField(
     readonly: bool,
 ) -> Element {
     rsx! {
-        label { r#for: "{id}", "{label}" }
-        input { id: "{id}", name: "password", r#type: "password", autocomplete: "new-password",
+        TextField { id, label, name: "password", kind: InputKind::Password, autocomplete: "new-password",
             value: "{password}", required: true, readonly,
-            oninput: move |event| password.set(event.value()) }
+            oninput: move |event: FormEvent| password.set(event.value()) }
     }
 }
 
@@ -682,8 +679,8 @@ fn form_notice(result: Result<Option<String>, ServerFnError>, success: &str) -> 
 #[component]
 fn FormNotice(notice: Option<(bool, String)>) -> Element {
     match notice {
-        Some((true, message)) => rsx! { p { class: "form-feedback", role: "status", "{message}" } },
-        Some((false, message)) => rsx! { p { class: "form-error", role: "alert", "{message}" } },
+        Some((true, message)) => rsx! { Notice { kind: NoticeKind::Success, "{message}" } },
+        Some((false, message)) => rsx! { Notice { kind: NoticeKind::Error, "{message}" } },
         None => rsx! {},
     }
 }

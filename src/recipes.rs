@@ -1,5 +1,9 @@
 use crate::card_navigation::{replace_page, NavigationLink};
-use crate::Route;
+use crate::ui::{
+    set_dialog_open, Button, ButtonStyle, Dialog, DialogActions, FieldStyle, Heading, HeadingLevel,
+    Notice, NoticeKind, Panel, TextField,
+};
+use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -162,9 +166,9 @@ pub(super) fn Recipes() -> Element {
         document::Title { "Lavemill · Recipes" }
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1", "data-navigation-page": "/recipes",
             header { class: "recipe-heading",
-                h1 { "Recipes" }
+                Heading { level: HeadingLevel::Page, "Recipes" }
                 if !guest {
-                    NavigationLink { class: "recipe-action recipe-control primary-button", to: Route::NewRecipe {}, anchor: true, "Add recipe" }
+                    NavigationLink { class: "recipe-action recipe-control primary-button", to: AppView::NewRecipe {}, anchor: true, "Add recipe" }
                 }
             }
             match recipes.read().as_ref() {
@@ -173,12 +177,12 @@ pub(super) fn Recipes() -> Element {
                     ul { class: "recipe-cards",
                         for card in cards {
                             li { key: "{card.id}",
-                                NavigationLink { class: "recipe-card surface-panel", to: Route::RecipeDetail { id: card.id }, anchor: true, "{card.title}" }
+                                NavigationLink { class: "recipe-card", surface: true, to: AppView::RecipeDetail { id: card.id }, anchor: true, "{card.title}" }
                             }
                         }
                     }
                 },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load recipes. Reload to try again." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load recipes. Reload to try again." } },
                 None => rsx! { p { "Loading recipes…" } },
             }
         }
@@ -193,18 +197,18 @@ pub(super) fn RecipeDetail(id: i64) -> Element {
 #[component]
 fn RecipeDetailContent(id: i64) -> Element {
     let guest = crate::auth::use_is_guest();
-    let recipe = use_server_future(move || get_recipe(id))?;
+    let mut detail = use_server_future(move || get_recipe(id))?;
     rsx! {
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/{id}", "data-navigation-parent": "/recipes",
-            match recipe.read().as_ref() {
+            match detail.read().as_ref() {
                 Some(Ok(Some(recipe))) => rsx! {
                     document::Title { "Lavemill · {recipe.contents.title}" }
                     header { class: "recipe-heading",
-                        h1 { "{recipe.contents.title}" }
+                        Heading { level: HeadingLevel::Page, "{recipe.contents.title}" }
                         if !guest {
                             div { class: "recipe-detail-actions",
-                                NavigationLink { class: "recipe-action recipe-control secondary-button", to: Route::EditRecipe { id }, anchor: true,
+                                NavigationLink { class: "recipe-action recipe-control secondary-button", to: AppView::EditRecipe { id }, anchor: true,
                                     crate::Icon { kind: "pencil" }
                                     "Edit recipe"
                                 }
@@ -212,19 +216,25 @@ fn RecipeDetailContent(id: i64) -> Element {
                             }
                         }
                     }
-                    RecipeMethod { id, revision: recipe.revision, contents: recipe.contents.clone() }
+                    RecipeMethod {
+                        contents: recipe.contents.clone(),
+                        shopping_target: (!guest).then_some((id, recipe.revision)),
+                        on_reload: move |_| detail.restart(),
+                    }
                 },
-                Some(Ok(None)) => rsx! { h1 { "Recipe not found" } },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load this recipe. Reload to try again." } },
+                Some(Ok(None)) => rsx! { Heading { level: HeadingLevel::Page, "Recipe not found" } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load this recipe. Reload to try again." } },
                 None => rsx! { p { "Loading recipe…" } },
             }
         }
     }
 }
 
+const DELETE_DIALOG: &str = "recipe-delete-dialog";
+
 #[component]
 fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
-    let navigator = use_navigator();
+    let navigator = crate::card_navigation::use_navigation();
     let mut confirmation = use_signal(String::new);
     let mut pending = use_signal(|| false);
     let mut stale = use_signal(|| false);
@@ -232,27 +242,18 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
     let matches_title = *confirmation.read() == title;
 
     rsx! {
-        button {
-            r#type: "button",
-            class: "recipe-action recipe-control secondary-button",
+        Button {
+            style: ButtonStyle::Secondary, class: "recipe-action recipe-control",
             onclick: move |_| {
                 confirmation.set(String::new());
                 if !stale() {
                     error.set("");
                 }
-                let _ = document::eval(r#"
-                    const dialog = document.getElementById("recipe-delete-dialog");
-                    dialog.oncancel = (event) => {
-                        if (dialog.querySelector("fieldset").disabled) event.preventDefault();
-                    };
-                    dialog.showModal();
-                "#);
+                set_dialog_open(DELETE_DIALOG, true);
             },
             "Delete recipe"
         }
-        dialog { id: "recipe-delete-dialog", class: "recipe-delete-dialog surface-panel",
-            aria_labelledby: "recipe-delete-title",
-            h2 { id: "recipe-delete-title", "Delete recipe?" }
+        Dialog { id: DELETE_DIALOG, class: "recipe-delete-dialog", title: "Delete recipe?",
             p { "This permanently deletes the recipe, including its ingredients and steps." }
             form {
                 onsubmit: move |event| {
@@ -266,8 +267,8 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                     spawn(async move {
                         match delete_recipe(id, revision, typed_title).await {
                             Ok(true) => {
-                                let _ = document::eval(r#"document.getElementById("recipe-delete-dialog")?.close();"#);
-                                replace_page(navigator, Route::Recipes {}).await;
+                                set_dialog_open(DELETE_DIALOG, false);
+                                replace_page(navigator, AppView::Recipes {}).await;
                             }
                             Ok(false) => {
                                 stale.set(true);
@@ -279,26 +280,23 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                     });
                 },
                 fieldset { disabled: pending(),
-                    label {
-                        "Type “{title}” to confirm"
-                        input {
-                            class: "recipe-field",
-                            r#type: "text", autocomplete: "off", spellcheck: false,
-                            value: "{confirmation}", disabled: stale(),
-                            oninput: move |event| confirmation.set(event.value()),
-                        }
+                    TextField {
+                        style: FieldStyle::RecipeConfirmation, id: "recipe-delete-confirmation", label: "Type “{title}” to confirm",
+                        autocomplete: "off", spellcheck: false,
+                        value: "{confirmation}", disabled: stale(),
+                        oninput: move |event: FormEvent| confirmation.set(event.value()),
                     }
                     if !error().is_empty() {
-                        p { class: "form-error", role: "alert", "{error}" }
+                        Notice { kind: NoticeKind::Error, "{error}" }
                     }
-                    div { class: "recipe-detail-actions recipe-delete-actions",
-                        button {
-                            r#type: "button", class: "recipe-control secondary-button",
-                            onclick: move |_| { let _ = document::eval(r#"document.getElementById("recipe-delete-dialog").close();"#); },
+                    DialogActions {
+                        Button {
+                            style: ButtonStyle::Secondary, class: "recipe-control",
+                            onclick: move |_| set_dialog_open(DELETE_DIALOG, false),
                             "Cancel"
                         }
                         if matches_title && !stale() {
-                            button { r#type: "submit", class: "recipe-control primary-button",
+                            Button { submit: true, style: ButtonStyle::Destructive, class: "recipe-control",
                                 if pending() { "Deleting…" } else { "Delete recipe" }
                             }
                         }
@@ -310,8 +308,11 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
 }
 
 #[component]
-fn RecipeMethod(id: i64, revision: i64, contents: RecipeContents) -> Element {
-    let guest = crate::auth::use_is_guest();
+fn RecipeMethod(
+    contents: RecipeContents,
+    shopping_target: Option<(i64, i64)>,
+    #[props(default)] on_reload: EventHandler<()>,
+) -> Element {
     let step_numbers = contents.steps.iter().scan(1, |start, section| {
         let current = *start;
         *start += section.entries.len();
@@ -319,18 +320,20 @@ fn RecipeMethod(id: i64, revision: i64, contents: RecipeContents) -> Element {
     });
     rsx! {
         div { class: "recipe-method",
-            section { class: "surface-panel",
-                h2 { "Ingredients" }
-                if !guest && contents.ingredients.iter().any(|section| !section.entries.is_empty()) {
+            Panel {
+                Heading { "Ingredients" }
+                if let Some((id, revision)) = shopping_target.filter(|_| contents.ingredients.iter().any(|section| !section.entries.is_empty())) {
                     shopping_picker::ShoppingPicker {
+                        key: "{id}-{revision}",
                         id,
                         revision,
                         sections: contents.ingredients.clone(),
+                        on_reload,
                     }
                 }
                 for section in &contents.ingredients {
                     div { class: if section.heading.is_some() { "recipe-subsection" },
-                        if let Some(heading) = &section.heading { h3 { "{heading}" } }
+                        if let Some(heading) = &section.heading { Heading { level: HeadingLevel::Subsection, "{heading}" } }
                         ul { class: "recipe-ingredient-list",
                             for ingredient in &section.entries {
                                 li {
@@ -344,11 +347,11 @@ fn RecipeMethod(id: i64, revision: i64, contents: RecipeContents) -> Element {
                     }
                 }
             }
-            section { class: "surface-panel",
-                h2 { "Steps" }
+            Panel {
+                Heading { "Steps" }
                 for (start, section) in step_numbers {
                     div { class: if section.heading.is_some() { "recipe-subsection" },
-                        if let Some(heading) = &section.heading { h3 { "{heading}" } }
+                        if let Some(heading) = &section.heading { Heading { level: HeadingLevel::Subsection, "{heading}" } }
                         ol { class: "recipe-step-list", start: start as i64,
                             for step in &section.entries {
                                 li {

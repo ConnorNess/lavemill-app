@@ -1,3 +1,4 @@
+use crate::ui::{Button, Heading, HeadingLevel, Notice, NoticeKind};
 use dioxus::prelude::*;
 #[cfg(feature = "server")]
 mod accounts;
@@ -12,8 +13,8 @@ mod card_navigation;
 mod homelab;
 #[cfg(feature = "server")]
 mod household_time;
-mod select_field;
 mod theme;
+mod ui;
 mod users;
 use users::Users;
 #[cfg(feature = "server")]
@@ -35,33 +36,54 @@ mod shopping_data;
 mod shopping_storage;
 use shopping::{Shopping, ShoppingCard};
 
-#[derive(Debug, Clone, Routable, PartialEq)]
-enum Route {
-    #[route("/login?:error")]
-    Login { error: Option<String> },
-    #[layout(HouseholdLayout)]
-    #[route("/")]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize, serde::Serialize)]
+enum AppView {
+    Login {},
     Home {},
-    #[route("/todos")]
     Todos {},
-    #[route("/shopping")]
     Shopping {},
-    #[route("/recipes")]
     Recipes {},
-    #[route("/recipes/new")]
     NewRecipe {},
-    #[route("/recipes/:id/edit")]
-    EditRecipe { id: i64 },
-    #[route("/recipes/:id")]
-    RecipeDetail { id: i64 },
-    #[route("/calendar?:view&:date&:notice")]
+    EditRecipe {
+        id: i64,
+    },
+    RecipeDetail {
+        id: i64,
+    },
     Calendar {
         view: Option<String>,
         date: Option<String>,
+        #[serde(skip)]
         notice: Option<String>,
     },
-    #[route("/users")]
     Users {},
+}
+
+impl AppView {
+    fn allowed(&self, viewer: &auth::Viewer) -> bool {
+        match self {
+            Self::Users {} => viewer.is_admin(),
+            Self::Calendar { .. } | Self::NewRecipe {} | Self::EditRecipe { .. } => {
+                !matches!(viewer, auth::Viewer::Guest)
+            }
+            _ => true,
+        }
+    }
+
+    fn panel(&self) -> String {
+        match self {
+            Self::Calendar { .. } => "/calendar".into(),
+            Self::Login { .. } => "/login".into(),
+            Self::Home {} => "/".into(),
+            Self::Todos {} => "/todos".into(),
+            Self::Shopping {} => "/shopping".into(),
+            Self::Users {} => "/users".into(),
+            Self::Recipes {} => "/recipes".into(),
+            Self::NewRecipe {} => "/recipes/new".into(),
+            Self::RecipeDetail { id } => format!("/recipes/{id}"),
+            Self::EditRecipe { id } => format!("/recipes/{id}/edit"),
+        }
+    }
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -103,11 +125,21 @@ fn main() {
 
 #[component]
 fn App() -> Element {
+    let session = auth::Session::provide(use_server_future(auth::current_viewer)?);
+    card_navigation::provide(session);
+    let view = match session.viewer() {
+        Some(Ok(Some(_))) => rsx! { HouseholdLayout {} },
+        Some(Ok(None)) => rsx! { Login {} },
+        Some(Err(_)) => {
+            rsx! { main { class: "dashboard", Notice { kind: NoticeKind::Alert, "Could not check your session. Reload to try again." } } }
+        }
+        None => rsx! { main { class: "dashboard", p { "Checking your session…" } } },
+    };
     rsx! {
         document::Link { rel: "stylesheet", href: "{FONT_ASSETS}/fonts.css" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         document::Script { src: CARD_NAVIGATION, defer: true }
-        Router::<Route> {}
+        {view}
     }
 }
 
@@ -116,36 +148,30 @@ fn HouseholdLayout() -> Element {
     use_context_provider(|| Signal::new(None::<shopping::RemovedItem>));
     let theme = theme::use_household_theme();
     let mut account_open = use_signal(|| false);
-    let viewer = use_server_future(auth::current_viewer)?;
-    use_context_provider(|| viewer);
-    let route = use_route::<Route>();
-    let blocked = matches!(viewer.read().as_ref(), Some(Ok(Some(auth::Viewer::Guest))))
-        && matches!(
-            route,
-            Route::Calendar { .. }
-                | Route::Users {}
-                | Route::NewRecipe {}
-                | Route::EditRecipe { .. }
-        );
-    let navigator = use_navigator();
-    use_effect(use_reactive!(|blocked| {
-        if blocked {
-            navigator.replace(Route::Home {});
-        }
-    }));
-    let viewer = viewer.read();
-    let is_admin = match viewer.as_ref() {
-        Some(Ok(Some(viewer))) => viewer.is_admin(),
-        Some(Ok(None)) => {
-            return rsx! { main { class: "dashboard", a { href: "/login", "Sign in to continue" } } }
-        }
-        Some(Err(_)) => {
-            return rsx! { main { class: "dashboard", p { role: "alert", "Could not check your session. Reload to try again." } } }
-        }
-        None => return rsx! { main { class: "dashboard", p { "Checking your session…" } } },
+    let session = use_context::<auth::Session>();
+    let mut signing_out = use_signal(|| false);
+    let mut sign_out_failed = use_signal(|| false);
+    let navigator = card_navigation::use_navigation();
+    let is_admin = matches!(session.viewer(), Some(Ok(Some(viewer))) if viewer.is_admin());
+    let view = match card_navigation::use_view() {
+        AppView::Login {} | AppView::Home {} => rsx! { Home {} },
+        AppView::Todos {} => rsx! { Todos {} },
+        AppView::Shopping {} => rsx! { Shopping {} },
+        AppView::Recipes {} => rsx! { Recipes {} },
+        AppView::NewRecipe {} => rsx! { NewRecipe {} },
+        AppView::EditRecipe { id } => rsx! { EditRecipe { id } },
+        AppView::RecipeDetail { id } => rsx! { RecipeDetail { id } },
+        AppView::Calendar { view, date, notice } => rsx! { Calendar { view, date, notice } },
+        AppView::Users {} => rsx! { Users {} },
     };
     rsx! {
-        a { class: "skip-link", href: "#main", "Skip to content" }
+        Button {
+            class: "skip-link app-navigation-control",
+            onclick: move |_| {
+                let _ = document::eval("document.getElementById('main')?.focus();");
+            },
+            "Skip to content"
+        }
         header { class: "site-header", "data-theme": theme.name(),
             div { class: "header-inner",
                 card_navigation::HomeLink {}
@@ -157,26 +183,40 @@ fn HouseholdLayout() -> Element {
                         }
                     },
                     if is_admin {
-                        button { class: "account-disclosure", r#type: "button",
+                        Button { class: "account-disclosure",
                             aria_label: "Account options", aria_expanded: account_open(),
                             onclick: move |_| account_open.toggle(),
                         }
                         card_navigation::UsersLink {}
                     } else {
-                        button { class: "account-icon", r#type: "button",
+                        Button { class: "account-icon",
                             aria_label: "Account options", aria_expanded: account_open(),
                             onclick: move |_| account_open.toggle(),
                             Icon { kind: "users" }
                         }
                     }
-                    form { class: "account-signout", action: "/auth/logout", method: "post",
-                        button { r#type: "submit", "Sign out" }
+                    form { class: "account-signout", method: "post", onsubmit: move |event| {
+                        event.prevent_default();
+                        if signing_out() { return; }
+                        signing_out.set(true);
+                        sign_out_failed.set(false);
+                        spawn(async move {
+                            if matches!(auth::post_form::<String>("/auth/logout", &[]).await.as_deref(), Ok("ok")) {
+                                navigator.reset(AppView::Login {}, None).await;
+                            } else {
+                                sign_out_failed.set(true);
+                            }
+                            signing_out.set(false);
+                        });
+                    },
+                        Button { submit: true, disabled: signing_out(), "Sign out" }
                     }
                 }
             }
         }
-        if !blocked {
-            Outlet::<Route> {}
+        {view}
+        if sign_out_failed() {
+            Notice { kind: NoticeKind::Error, "Could not sign out. Please try again." }
         }
     }
 }
@@ -187,7 +227,7 @@ fn Home() -> Element {
     rsx! {
         main { id: "main", class: "dashboard home-dashboard", tabindex: "-1", "data-navigation-page": "/",
             document::Title { "Lavemill · Home" }
-            h1 { class: "sr-only", "Home" }
+            Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
                     activity::ActivitySection {}
@@ -204,26 +244,6 @@ fn Home() -> Element {
                 if !guest {
                     homelab::Shortcuts {}
                 }
-            }
-        }
-    }
-}
-
-#[component]
-fn CardHeading(
-    icon: &'static str,
-    title: &'static str,
-    id: &'static str,
-    count: String,
-) -> Element {
-    rsx! {
-        div { class: "card-heading",
-            span { class: "card-icon", Icon { kind: icon } }
-            div { class: "card-heading-copy",
-                h2 { id, "{title}" }
-            }
-            if !count.is_empty() {
-                span { class: "count-badge", "{count}" }
             }
         }
     }

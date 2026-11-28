@@ -1,3 +1,4 @@
+use crate::ui::{Heading, Notice, NoticeKind};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -197,8 +198,8 @@ pub(super) fn ActivitySection() -> Element {
     else {
         return rsx! {
             section { class: "activity-section", aria_labelledby: "user-activity-heading",
-                h2 { id: "user-activity-heading", class: "sr-only", "Activity" }
-                p { class: "activity-placeholder", role: "status",
+                Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
+                Notice { kind: NoticeKind::Status, class: "activity-placeholder",
                     if initial.is_some() {
                         span { class: "activity-empty", "NO ACTIVITY" }
                     } else {
@@ -210,7 +211,7 @@ pub(super) fn ActivitySection() -> Element {
     };
     rsx! {
         section { class: "activity-section", aria_labelledby: "user-activity-heading",
-            h2 { id: "user-activity-heading", class: "sr-only", "Activity" }
+            Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
             ul { class: "activity-list", tabindex: "0", aria_labelledby: "user-activity-heading",
                 for row in &snapshot.rows {
                     li { class: "activity-person", key: "{row.member_id}",

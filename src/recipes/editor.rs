@@ -2,7 +2,11 @@ use super::{
     create_recipe, get_recipe, update_recipe, Ingredient, RecipeContents, SaveRecipe, Section, Step,
 };
 use crate::card_navigation::{replace_page, NavigationLink};
-use crate::Route;
+use crate::ui::{
+    Button, ButtonStyle, FieldStyle, Heading, HeadingLevel, Notice, NoticeKind, Panel, TextArea,
+    TextField,
+};
+use crate::AppView;
 use dioxus::prelude::*;
 
 #[derive(Clone, Default, PartialEq)]
@@ -171,8 +175,8 @@ pub(crate) fn NewRecipe() -> Element {
         document::Title { "Lavemill · Add recipe" }
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/new", "data-navigation-parent": "/recipes",
-            NavigationLink { class: "recipe-back-link", to: Route::Recipes {}, "All recipes" }
-            header { class: "recipe-heading", h1 { "Add recipe" } }
+            NavigationLink { class: "recipe-back-link", to: AppView::Recipes {}, "All recipes" }
+            header { class: "recipe-heading", Heading { level: HeadingLevel::Page, "Add recipe" } }
             RecipeEditor {}
         }
     }
@@ -190,14 +194,14 @@ fn EditRecipeContent(id: i64) -> Element {
         document::Title { "Lavemill · Edit recipe" }
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/{id}/edit", "data-navigation-parent": "/recipes/{id}",
-            NavigationLink { class: "recipe-back-link", to: Route::RecipeDetail { id }, "Back to recipe" }
-            header { class: "recipe-heading", h1 { "Edit recipe" } }
+            NavigationLink { class: "recipe-back-link", to: AppView::RecipeDetail { id }, "Back to recipe" }
+            header { class: "recipe-heading", Heading { level: HeadingLevel::Page, "Edit recipe" } }
             match recipe.read().as_ref() {
                 Some(Ok(Some(recipe))) => rsx! {
                     RecipeEditor { target: EditTarget { id, revision: recipe.revision }, initial: recipe.contents.clone() }
                 },
                 Some(Ok(None)) => rsx! { p { "Recipe not found." } },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load this recipe. Reload to try again." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load this recipe. Reload to try again." } },
                 None => rsx! { p { "Loading recipe…" } },
             }
         }
@@ -236,7 +240,8 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
     let mut pending = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut conflict = use_signal(|| false);
-    let navigator = use_navigator();
+    let mut preview_open = use_signal(|| false);
+    let navigator = crate::card_navigation::use_navigation();
     use_effect(move || {
         if target.is_some() {
             // Server-rendered textarea value attributes do not initialize the browser value.
@@ -258,6 +263,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
             pending.set(true);
             error.set(String::new());
             conflict.set(false);
+            preview_open.set(false);
             let draft = RecipeContents {
                 title: title(),
                 ingredients: contents(&ingredients.read(), |fields| Ingredient {
@@ -275,7 +281,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
                     None => create_recipe(draft).await,
                 };
                 match result {
-                    Ok(SaveRecipe::Saved(id)) => { replace_page(navigator, Route::RecipeDetail { id }).await; }
+                    Ok(SaveRecipe::Saved(id)) => { replace_page(navigator, AppView::RecipeDetail { id }).await; }
                     Ok(SaveRecipe::Invalid(message)) => error.set(message),
                     Ok(SaveRecipe::Conflict) => {
                         conflict.set(true);
@@ -287,21 +293,45 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
             });
         },
             fieldset { disabled: pending(), class: "recipe-editor-fields",
-                label { class: "recipe-title-field surface-panel",
-                    "Title"
-                    input { class: "recipe-field", required: true, value: title(), oninput: move |event| title.set(event.value()) }
-                }
+                TextField { style: FieldStyle::RecipeTitle, id: "recipe-editor-title", label: "Title",
+                    required: true, value: title(), oninput: move |event: FormEvent| title.set(event.value()) }
                 div { class: "recipe-editor-columns",
                     EditItems { items: ingredients, ingredients: true }
                     EditItems { items: steps, ingredients: false }
                 }
-                if !error().is_empty() { p { class: "form-error", role: "alert", {error()} } }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, {error()} } }
                 if conflict() {
                     if let Some(target) = target {
-                        Link { to: Route::RecipeDetail { id: target.id }, new_tab: true, "View latest recipe in a new tab" }
+                        Button {
+                            style: ButtonStyle::Secondary,
+                            aria_expanded: preview_open(),
+                            onclick: move |_| preview_open.toggle(),
+                            if preview_open() { "Hide latest recipe" } else { "View latest recipe" }
+                        }
+                        if preview_open() {
+                            LatestRecipe { id: target.id }
+                        }
                     }
                 }
-                button { class: "recipe-control primary-button", r#type: "submit", "Save recipe" }
+                Button { style: ButtonStyle::Primary, class: "recipe-control", submit: true, "Save recipe" }
+            }
+        }
+    }
+}
+
+#[component]
+fn LatestRecipe(id: i64) -> Element {
+    let latest = use_server_future(move || get_recipe(id))?;
+    rsx! {
+        section { aria_label: "Latest saved recipe",
+            match latest.read().as_ref() {
+                Some(Ok(Some(recipe))) => rsx! {
+                    Heading { "{recipe.contents.title}" }
+                    super::RecipeMethod { contents: recipe.contents.clone() }
+                },
+                Some(Ok(None)) => rsx! { p { "This recipe is no longer available." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load the latest recipe." } },
+                None => rsx! { Notice { kind: NoticeKind::Status, "Loading the latest recipe…" } },
             }
         }
     }
@@ -312,8 +342,8 @@ fn EditItems(mut items: Signal<Ordered<EditorItem>>, ingredients: bool) -> Eleme
     let draft = items.read();
     let (heading, item_name) = item_labels(ingredients);
     rsx! {
-        section { class: "recipe-editor-section surface-panel",
-            h2 { "{heading}" }
+        Panel { class: "recipe-editor-section",
+            Heading { "{heading}" }
             for (index, &(key, ref item)) in draft.items.iter().enumerate() {
                 match item {
                     EditorItem::Entry(entry) => rsx! {
@@ -345,11 +375,11 @@ fn EditItems(mut items: Signal<Ordered<EditorItem>>, ingredients: bool) -> Eleme
                 }
             }
             div { class: "recipe-editor-actions",
-                button { class: "recipe-control secondary-button", r#type: "button",
+                Button { style: ButtonStyle::Secondary, class: "recipe-control",
                     onclick: move |_| items.write().push(EditorItem::Entry(EntryFields::default())),
                     "Add {item_name}"
                 }
-                button { class: "recipe-control secondary-button", r#type: "button",
+                Button { style: ButtonStyle::Secondary, class: "recipe-control",
                     onclick: move |_| items.write().push(EditorItem::Subsection(SectionFields::blank())),
                     "Add subsection"
                 }
@@ -389,13 +419,13 @@ fn EditSubsection(
     rsx! {
         fieldset { class: "recipe-editor-subsection surface-panel", aria_label: "{heading} subsection at position {index + 1}",
             div { class: "recipe-editor-row",
-                input {
-                    class: "recipe-field",
+                TextField {
+                    style: FieldStyle::Recipe,
                     required: true,
                     aria_label: "Subsection name",
                     placeholder: "Subsection name",
                     value: section.heading.clone(),
-                    oninput: move |event| {
+                    oninput: move |event: FormEvent| {
                         if let Some(section) = subsection_mut(&mut items.write(), section_key) {
                             section.heading = event.value();
                         }
@@ -430,7 +460,7 @@ fn EditSubsection(
                     },
                 }
             }
-            button { class: "recipe-control secondary-button", r#type: "button",
+            Button { style: ButtonStyle::Secondary, class: "recipe-control",
                 onclick: move |_| {
                     if let Some(section) = subsection_mut(&mut items.write(), section_key) {
                         section.entries.push(EntryFields::default());
@@ -456,17 +486,17 @@ fn EntryRow(
         div { class: "recipe-editor-row",
             if ingredients {
                 div { class: "recipe-editor-ingredient",
-                    input { class: "recipe-field", required: true, aria_label: "Ingredient name", placeholder: "Ingredient name",
-                        value: entry.text, oninput: move |event| update.call(EntryChange::Text(event.value())) }
-                    input { class: "recipe-field", aria_label: "Quantity (optional)", placeholder: "Quantity",
-                        value: entry.detail, oninput: move |event| update.call(EntryChange::Detail(event.value())) }
+                    TextField { style: FieldStyle::Recipe, required: true, aria_label: "Ingredient name", placeholder: "Ingredient name",
+                        value: entry.text, oninput: move |event: FormEvent| update.call(EntryChange::Text(event.value())) }
+                    TextField { style: FieldStyle::Recipe, aria_label: "Quantity (optional)", placeholder: "Quantity",
+                        value: entry.detail, oninput: move |event: FormEvent| update.call(EntryChange::Detail(event.value())) }
                 }
             } else {
                 div { class: "recipe-editor-step",
-                    textarea { class: "recipe-field", required: true, rows: 2, aria_label: "Instructions", placeholder: "Instructions",
-                        value: entry.text, oninput: move |event| update.call(EntryChange::Text(event.value())) }
-                    textarea { class: "recipe-field", rows: 1, aria_label: "Note (optional)", placeholder: "Note (optional)",
-                        value: entry.detail, oninput: move |event| update.call(EntryChange::Detail(event.value())) }
+                    TextArea { style: FieldStyle::Recipe, required: true, rows: 2, aria_label: "Instructions", placeholder: "Instructions",
+                        value: entry.text, oninput: move |event: FormEvent| update.call(EntryChange::Text(event.value())) }
+                    TextArea { style: FieldStyle::Recipe, rows: 1, aria_label: "Note (optional)", placeholder: "Note (optional)",
+                        value: entry.detail, oninput: move |event: FormEvent| update.call(EntryChange::Detail(event.value())) }
                 }
             }
             OrderButtons { label, index, count, change: order }
@@ -486,11 +516,11 @@ fn OrderButtons(
     let remove = format!("Remove {label}");
     rsx! {
         div { class: "recipe-order-buttons",
-            button { class: "recipe-control recipe-move-up", r#type: "button", aria_label: up.clone(), title: up, disabled: index == 0,
+            Button { style: ButtonStyle::Icon, class: "recipe-control recipe-move-up", aria_label: up.clone(), title: up, disabled: index == 0,
                 onclick: move |_| change.call(OrderAction::Up), crate::Icon { kind: "chevron-down" } }
-            button { class: "recipe-control", r#type: "button", aria_label: down.clone(), title: down, disabled: index + 1 == count,
+            Button { style: ButtonStyle::Icon, class: "recipe-control", aria_label: down.clone(), title: down, disabled: index + 1 == count,
                 onclick: move |_| change.call(OrderAction::Down), crate::Icon { kind: "chevron-down" } }
-            button { class: "recipe-control", r#type: "button", aria_label: remove.clone(), title: remove,
+            Button { style: ButtonStyle::Icon, class: "recipe-control", aria_label: remove.clone(), title: remove,
                 onclick: move |_| change.call(OrderAction::Remove), crate::Icon { kind: "trash" } }
         }
     }

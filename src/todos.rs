@@ -1,4 +1,8 @@
-use super::{CardHeading, Route};
+use super::AppView;
+use crate::ui::{
+    Button, ButtonStyle, CardHeading, Checkbox, CountBadge, FieldStyle, Heading, HeadingLevel,
+    InputKind, Notice, NoticeKind, Panel, TextArea, TextField,
+};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -243,16 +247,16 @@ pub(super) fn TasksCard() -> Element {
     });
     rsx! {
         crate::card_navigation::HomeCard {
-            to: Route::Todos {}, label: "Open to-dos", heading: "tasks-title", scrollable: true,
+            to: AppView::Todos {}, label: "Open to-dos", heading: "tasks-title", scrollable: true,
             CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: format!("{open} open") }
             div { class: "card-body",
                 if refresh_failed() {
-                    p { class: "form-error", role: "alert", "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
+                    Notice { kind: NoticeKind::Error, "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
                 } else if !error().is_empty() {
-                    p { class: "form-error", role: "alert", "{error}" }
+                    Notice { kind: NoticeKind::Error, "{error}" }
                 }
                 if let Some(data) = current {
-                    if tasks.is_empty() { p { class: "empty-tasks", "No to-dos yet." } }
+                    if tasks.is_empty() { Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No to-dos yet." } }
                     ul { class: "item-list task-list",
                         for task in tasks {
                             TaskPreviewRow { key: "{task.id}", task: task.clone(),
@@ -262,7 +266,7 @@ pub(super) fn TasksCard() -> Element {
                         }
                     }
                 } else if matches!(result.as_ref(), Some(Err(_))) {
-                    p { role: "alert", "Could not load tasks. Reload to try again." }
+                    Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." }
                 } else {
                     p { "Loading tasks…" }
                 }
@@ -287,15 +291,11 @@ fn TaskPreviewRow(
     rsx! {
         li { class: if completed { "list-row is-done" } else { "list-row" },
             if !guest && (task.status == "open" || completed) {
-                label { class: "task-check-target",
-                    // A keyed child lets a rejected change replace the browser's toggled input.
-                    for revision in [revision] {
-                        input { key: "{revision}", r#type: "checkbox", checked: completed,
-                            disabled: disabled || (completed && !task.can_reopen),
-                            aria_label: if completed { format!("Reopen {}", task.title) } else { format!("Complete {}", task.title) },
-                            onchange: move |event| on_toggle.call((id, event.checked())),
-                        }
-                    }
+                Checkbox {
+                    revision, checked: completed,
+                    disabled: disabled || (completed && !task.can_reopen),
+                    aria_label: if completed { format!("Reopen {}", task.title) } else { format!("Complete {}", task.title) },
+                    on_change: move |checked| on_toggle.call((id, checked)),
                 }
             }
             div { class: "row-copy",
@@ -322,7 +322,7 @@ pub(super) fn Todos() -> Element {
     rsx! {
         document::Title { "Lavemill · To-dos" }
         main { id: "main", class: "dashboard interior-page todos-page", tabindex: "-1", "data-navigation-page": "/todos",
-            div { class: "todos-heading", h1 { "To-dos" } }
+            div { class: "todos-heading", Heading { level: HeadingLevel::Page, "To-dos" } }
             match result.as_ref() {
                 Some(Ok(data)) => rsx! {
                     div { class: if guest { "todos-layout guest-list" } else { "todos-layout" },
@@ -341,7 +341,7 @@ pub(super) fn Todos() -> Element {
                         }
                     }
                 },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load tasks. Reload to try again." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." } },
                 None => rsx! { p { "Loading tasks…" } },
             }
         }
@@ -352,13 +352,13 @@ pub(super) fn Todos() -> Element {
 fn TaskGroup(group: Group, tasks: Vec<Task>, members: Vec<Member>) -> Element {
     let guest = crate::auth::use_is_guest();
     rsx! {
-        section { class: "task-group surface-panel", aria_label: group.title(),
+        Panel { class: "task-group", aria_label: group.title(),
             div { class: "task-group-heading",
-                h2 { class: if group == Group::Overdue { "overdue" } else { "" }, "{group.title()}" }
-                span { class: "count-badge", "{tasks.len()}" }
+                Heading { class: if group == Group::Overdue { "overdue" } else { "" }, "{group.title()}" }
+                CountBadge { "{tasks.len()}" }
             }
             if tasks.is_empty() {
-                p { class: "empty-tasks", "No {group.title().to_lowercase()} tasks." }
+                Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No {group.title().to_lowercase()} tasks." }
             } else {
                 ul { class: "item-list",
                     for task in tasks {
@@ -485,13 +485,11 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
     rsx! {
         li { class: if completed { "editable-task is-done" } else { "editable-task" },
             if open || completed {
-                label { class: "task-check-target",
-                    input { r#type: "checkbox", checked: completed,
+                Checkbox { checked: completed,
                     disabled: pending() || editing_repeat() || confirming_delete() || (completed && !task.can_reopen),
                     aria_label: if completed { format!("Reopen {}", task.title) } else { format!("Complete {}", task.title) },
-                    onchange: move |event| {
-                        submit.call(if event.checked() { Change::Complete { id } } else { Change::Reopen { id } });
-                    }
+                    on_change: move |checked| {
+                        submit.call(if checked { Change::Complete { id } } else { Change::Reopen { id } });
                     }
                 }
             }
@@ -551,7 +549,7 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                         div { class: "repeat-delete-confirmation", role: "group", aria_label: "Confirm repeat deletion",
                             p { "Delete the repeat for “{task.title}”? This removes its open tasks and stops future occurrences." }
                             div { class: "repeat-actions",
-                                button { class: "secondary-button", r#type: "button", disabled: pending(),
+                                Button { style: ButtonStyle::Secondary, disabled: pending(),
                                     onmounted: focus_task_control,
                                     onclick: move |_| {
                                         error.set(String::new());
@@ -560,14 +558,14 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                                     },
                                     "Cancel"
                                 }
-                                button { class: "secondary-button repeat-delete-button", r#type: "button", disabled: pending(),
+                                Button { style: ButtonStyle::Secondary, class: "repeat-delete-button", disabled: pending(),
                                     onclick: move |_| submit.call(Change::DeleteRepeat { id }), "Delete repeat"
                                 }
                             }
                         }
                     } else {
                         div { class: "repeat-actions",
-                            button { class: "secondary-button", r#type: "button", disabled: pending(),
+                            Button { style: ButtonStyle::Secondary, disabled: pending(),
                                 aria_label: "Edit repeat for {task.title}",
                                 onclick: move |_| {
                                     error.set(String::new());
@@ -575,9 +573,9 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                                 },
                                 "Edit repeat"
                             }
-                            button { class: "secondary-button repeat-delete-button", r#type: "button", disabled: pending(),
+                            Button { style: ButtonStyle::Secondary, class: "repeat-delete-button", disabled: pending(),
                                 aria_label: "Delete repeat for {task.title}",
-                                onmounted: move |event| async move {
+                                onmounted: move |event: MountedEvent| async move {
                                     if restore_delete_focus() {
                                         restore_delete_focus.set(false);
                                         focus_task_control(event).await;
@@ -592,12 +590,12 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                         }
                     }
                 }
-                if !error().is_empty() { p { class: "form-error", role: "alert", "{error}" } }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, "{error}" } }
             }
             if !open {
                 span { class: "completed-assignee", {task.assignee.as_deref().unwrap_or("Unassigned")} }
                 if task.can_reopen {
-                    button { class: "undo-button", r#type: "button", disabled: pending(), aria_label: "Undo completion of {task.title}",
+                    Button { style: ButtonStyle::Quiet, disabled: pending(), aria_label: "Undo completion of {task.title}",
                         onclick: move |_| submit.call(Change::Reopen { id }), "Undo" }
                 }
             } else if task.recurrence.is_some() {
@@ -639,22 +637,13 @@ fn EditRepeatForm(
                 });
             },
             p { class: "row-note", "Changes apply to open and future occurrences. Changing the schedule starts it from the date below." }
-            label { r#for: "repeat-title-{id}", "Task" }
-            TodoTextField { icon: "tasks",
-                input { id: "repeat-title-{id}", required: true, value: "{title}", disabled: pending,
-                    onmounted: focus_task_control, oninput: move |event| title.set(event.value()) }
-            }
-            label { r#for: "repeat-description-{id}", "Description (optional)" }
-            TodoTextField { icon: "description",
-                textarea { id: "repeat-description-{id}", value: "{description}", disabled: pending,
-                    oninput: move |event| description.set(event.value()) }
-            }
-            label { r#for: "repeat-date-{id}", "Next due date" }
-            span { class: "todo-field",
-                input { id: "repeat-date-{id}", r#type: "date", required: true, min: "0001-01-01",
+            TextField { style: FieldStyle::Task, id: "repeat-title-{id}", label: "Task", icon: "tasks", required: true, value: "{title}", disabled: pending,
+                    onmounted: focus_task_control, oninput: move |event: FormEvent| title.set(event.value()) }
+            TextArea { style: FieldStyle::Task, id: "repeat-description-{id}", label: "Description (optional)", icon: "description", value: "{description}", disabled: pending,
+                    oninput: move |event: FormEvent| description.set(event.value()) }
+            TextField { style: FieldStyle::Task, id: "repeat-date-{id}", label: "Next due date", kind: InputKind::Date, required: true, min: "0001-01-01",
                     max: "9999-12-31", value: "{due}", disabled: pending,
-                    oninput: move |event| due.set(event.value()) }
-            }
+                    oninput: move |event: FormEvent| due.set(event.value()) }
             label { r#for: "repeat-frequency-{id}", "Repeat" }
             RepeatSelect { id: format!("repeat-frequency-{id}"), value: repeat(), disabled: pending,
                 include_once: false, on_change: move |value| repeat.set(value) }
@@ -662,9 +651,9 @@ fn EditRepeatForm(
             MemberSelect { id: format!("repeat-assignee-{id}"), label: "Usual assignee",
                 value: selected_assignee, members, disabled: pending, on_change: move |value| assignee.set(value) }
             div { class: "repeat-actions",
-                button { class: "primary-button", r#type: "submit", disabled: pending, "Save repeat" }
-                button { class: "secondary-button", r#type: "button", disabled: pending,
-                    onclick: move |event| on_cancel.call(event), "Cancel" }
+                Button { style: ButtonStyle::Primary, submit: true, disabled: pending, "Save repeat" }
+                Button { style: ButtonStyle::Secondary, disabled: pending,
+                    onclick: move |event: MouseEvent| on_cancel.call(event), "Cancel" }
             }
         }
     }
@@ -678,7 +667,7 @@ fn TaskPencil(
     on_edit: EventHandler<MouseEvent>,
 ) -> Element {
     rsx! {
-        button { class: "task-icon-button", r#type: "button", aria_label: "{label}", disabled,
+        Button { style: ButtonStyle::Icon, class: "task-icon-button", aria_label: "{label}", disabled,
             onclick: on_edit,
             onmounted: move |event: MountedEvent| async move {
                 if restore_focus {
@@ -727,32 +716,30 @@ fn TaskInlineEditor(
                     on_cancel.call(());
                 }
             },
-            TodoTextField { icon,
-                if field == TaskField::Title {
-                    input { r#type: "text", aria_label: label, aria_required: "true", value: "{value}", readonly: pending,
-                        onmounted: focus_task_control,
-                        oninput: move |event| on_change.call(event.value()),
-                    }
-                } else {
-                    textarea { aria_label: label, value: "{value}", readonly: pending,
-                        onmounted: focus_task_control,
-                        oninput: move |event| on_change.call(event.value()),
-                        onkeydown: move |event| {
-                            if event.key() == Key::Enter && !event.is_composing()
-                                && !event.modifiers().contains(Modifiers::SHIFT)
-                            {
-                                event.prevent_default();
-                                on_save.call(());
-                            }
-                        },
-                    }
+            if field == TaskField::Title {
+                TextField { style: FieldStyle::Task, icon, aria_label: "{label}", aria_required: true, value: "{value}", readonly: pending,
+                    onmounted: focus_task_control,
+                    oninput: move |event: FormEvent| on_change.call(event.value()),
+                }
+            } else {
+                TextArea { style: FieldStyle::Task, icon, aria_label: "{label}", value: "{value}", readonly: pending,
+                    onmounted: focus_task_control,
+                    oninput: move |event: FormEvent| on_change.call(event.value()),
+                    onkeydown: move |event: KeyboardEvent| {
+                        if event.key() == Key::Enter && !event.is_composing()
+                            && !event.modifiers().contains(Modifiers::SHIFT)
+                        {
+                            event.prevent_default();
+                            on_save.call(());
+                        }
+                    },
                 }
             }
             div { class: "task-edit-actions",
-                button { class: "task-icon-button task-save-edit", r#type: "submit", aria_label: save_label, disabled: pending,
+                Button { style: ButtonStyle::Icon, class: "task-icon-button task-save-edit", submit: true, aria_label: "{save_label}", disabled: pending,
                     crate::Icon { kind: "check" }
                 }
-                button { class: "task-icon-button", r#type: "button", aria_label: cancel_label, disabled: pending,
+                Button { style: ButtonStyle::Icon, class: "task-icon-button", aria_label: "{cancel_label}", disabled: pending,
                     onclick: move |_| on_cancel.call(()), crate::Icon { kind: "close" }
                 }
             }
@@ -777,18 +764,8 @@ fn MemberSelect(
         )
         .collect();
     rsx! {
-        crate::select_field::SelectField { id, label, value, options, disabled,
+        crate::ui::SelectField { id, label, value, options, disabled,
             on_change: move |value: String| on_change.call(value.parse().ok()),
-        }
-    }
-}
-
-#[component]
-fn TodoTextField(icon: &'static str, children: Element) -> Element {
-    rsx! {
-        span { class: "todo-field todo-text-field",
-            span { class: "todo-field-icon", crate::Icon { kind: icon } }
-            {children}
         }
     }
 }
@@ -807,7 +784,7 @@ fn RepeatSelect(
         .map(|repeat| (repeat.value().to_owned(), repeat.label().to_owned()))
         .collect();
     rsx! {
-        crate::select_field::SelectField { id, label: "Repeat", value: value.value(), disabled, options,
+        crate::ui::SelectField { id, label: "Repeat", value: value.value(), disabled, options,
             on_change: move |value: String| on_change.call(Repeat::from_frequency(&value)),
         }
     }
@@ -826,8 +803,8 @@ fn AddTaskForm(today: String, members: Vec<Member>) -> Element {
     let mut feedback = use_signal(String::new);
     let selected_assignee = assignee().map(|id| id.to_string()).unwrap_or_default();
     rsx! {
-        section { class: "add-task-panel surface-panel", aria_labelledby: "add-task-heading", tabindex: "0",
-            h2 { id: "add-task-heading", "Add a task" }
+        Panel { class: "add-task-panel", aria_labelledby: "add-task-heading", tabindex: "0",
+            Heading { id: "add-task-heading", "Add a task" }
             form { onsubmit: move |event| {
                 event.prevent_default();
                 if pending() {
@@ -850,28 +827,19 @@ fn AddTaskForm(today: String, members: Vec<Member>) -> Element {
                 pending.set(false);
                 });
             },
-                label { r#for: "new-task-title", "Task" }
-                TodoTextField { icon: "tasks",
-                    input { id: "new-task-title", name: "title", required: true, value: "{title}", disabled: pending(),
-                        oninput: move |event| title.set(event.value()) }
-                }
-                label { r#for: "new-task-description", "Description (optional)" }
-                TodoTextField { icon: "description",
-                    textarea { id: "new-task-description", value: "{description}", disabled: pending(), oninput: move |event| description.set(event.value()) }
-                }
-                label { r#for: "new-task-date", "Due date" }
-                span { class: "todo-field",
-                    input { id: "new-task-date", name: "due", r#type: "date", required: true, min: "0001-01-01", max: "9999-12-31", value: "{due}", disabled: pending(), oninput: move |event| due.set(event.value()) }
-                }
+                TextField { style: FieldStyle::Task, id: "new-task-title", label: "Task", icon: "tasks", name: "title", required: true, value: "{title}", disabled: pending(),
+                        oninput: move |event: FormEvent| title.set(event.value()) }
+                TextArea { style: FieldStyle::Task, id: "new-task-description", label: "Description (optional)", icon: "description", value: "{description}", disabled: pending(), oninput: move |event: FormEvent| description.set(event.value()) }
+                TextField { style: FieldStyle::Task, id: "new-task-date", label: "Due date", name: "due", kind: InputKind::Date, required: true, min: "0001-01-01", max: "9999-12-31", value: "{due}", disabled: pending(), oninput: move |event: FormEvent| due.set(event.value()) }
                 label { r#for: "new-task-repeat", "Repeat" }
                 RepeatSelect { id: "new-task-repeat", value: repeat(), disabled: pending(),
                     include_once: true, on_change: move |value| repeat.set(value) }
                 label { r#for: "new-task-assignee", "Assigned to" }
                 MemberSelect { id: "new-task-assignee", label: "Assigned to", value: selected_assignee, members,
                     disabled: pending(), on_change: move |value| assignee.set(value) }
-                if !error().is_empty() { p { class: "form-error", role: "alert", "{error}" } }
-                button { class: "primary-button", r#type: "submit", disabled: pending(), "Add task" }
-                p { class: "form-feedback", role: "status", "{feedback}" }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, "{error}" } }
+                Button { style: ButtonStyle::Primary, submit: true, disabled: pending(), "Add task" }
+                Notice { kind: NoticeKind::Success, "{feedback}" }
             }
         }
     }

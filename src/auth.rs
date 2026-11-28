@@ -1,3 +1,7 @@
+use crate::ui::{
+    Button, ButtonStyle, FieldStyle, Heading, HeadingLevel, InputKind, Notice, NoticeKind, Panel,
+    TextField,
+};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -25,10 +29,70 @@ pub async fn current_viewer() -> Result<Option<Viewer>, ServerFnError> {
     Ok(request_viewer())
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Session {
+    initial: Resource<Result<Option<Viewer>, ServerFnError>>,
+    changed: Signal<Option<Option<Viewer>>>,
+}
+
+impl Session {
+    pub(crate) fn provide(initial: Resource<Result<Option<Viewer>, ServerFnError>>) -> Self {
+        use_context_provider(|| Self {
+            initial,
+            changed: Signal::new(None),
+        })
+    }
+
+    pub(crate) fn viewer(self) -> Option<Result<Option<Viewer>, ServerFnError>> {
+        if let Some(viewer) = (self.changed)() {
+            return Some(Ok(viewer));
+        }
+        self.initial.read().clone()
+    }
+
+    pub(crate) fn set(mut self, viewer: Option<Viewer>) {
+        self.changed.set(Some(viewer));
+    }
+}
+
+pub(crate) async fn post_form<T: serde::de::DeserializeOwned>(
+    path: &str,
+    fields: &[(&str, &str)],
+) -> Result<T, ()> {
+    let mut request = document::eval(
+        r#"
+        const [path, fields] = await dioxus.recv();
+        try {
+            const response = await fetch(path, {
+                method: "POST",
+                body: new URLSearchParams(fields),
+                credentials: "same-origin",
+                redirect: "error",
+            });
+            dioxus.send({ value: await response.json() });
+        } catch {
+            dioxus.send({});
+        }
+        "#,
+    );
+    #[derive(Deserialize)]
+    struct Response<T> {
+        value: Option<T>,
+    }
+    request.send((path, fields)).map_err(|_| ())?;
+    request
+        .recv::<Response<T>>()
+        .await
+        .map_err(|_| ())?
+        .value
+        .ok_or(())
+}
+
 pub(crate) fn use_is_guest() -> bool {
-    let viewer = use_context::<Resource<Result<Option<Viewer>, ServerFnError>>>();
-    let is_guest = matches!(viewer.read().as_ref(), Some(Ok(Some(Viewer::Guest))));
-    is_guest
+    matches!(
+        use_context::<Session>().viewer(),
+        Some(Ok(Some(Viewer::Guest)))
+    )
 }
 
 #[cfg(feature = "server")]
@@ -50,7 +114,40 @@ pub(crate) fn require_member() -> Result<MemberViewer, ServerFnError> {
 }
 
 #[component]
-pub fn Login(error: Option<String>) -> Element {
+pub fn Login() -> Element {
+    let mut error = use_signal(|| None::<String>);
+    let mut pending = use_signal(|| false);
+    let navigator = crate::card_navigation::use_navigation();
+    let sign_in = Callback::new(move |(guest, username, password): (bool, String, String)| {
+        if pending() {
+            return;
+        }
+        pending.set(true);
+        error.set(None);
+        spawn(async move {
+            let result = if guest {
+                post_form::<String>("/auth/guest", &[]).await
+            } else {
+                post_form::<String>(
+                    "/auth/login",
+                    &[("username", &username), ("password", &password)],
+                )
+                .await
+            };
+            match result.as_deref() {
+                Ok("ok") => match current_viewer().await {
+                    Ok(Some(viewer)) => {
+                        navigator.reset(crate::AppView::Home {}, Some(viewer)).await;
+                    }
+                    _ => error.set(Some("unavailable".into())),
+                },
+                Ok(code) => error.set(Some(code.into())),
+                Err(()) => error.set(Some("unavailable".into())),
+            }
+            pending.set(false);
+        });
+    });
+    let error = error();
     let message = match error.as_deref() {
         Some("credentials") => Some("The username or password is incorrect."),
         Some("retry") => Some("Too many attempts. Try again in a minute."),
@@ -58,36 +155,46 @@ pub fn Login(error: Option<String>) -> Element {
         _ => None,
     };
     rsx! {
-        main { id: "main", class: "dashboard interior-page login-page",
+        main { id: "main", class: "dashboard interior-page login-page", tabindex: "-1", "data-navigation-page": "/login",
             document::Title { "Lavemill · Sign in" }
             div { class: "brand login-brand",
                 crate::Icon { kind: "home" }
                 span { "lavemill" }
             }
-            section { class: "add-task-panel surface-panel", aria_labelledby: "sign-in-heading",
-                h1 { id: "sign-in-heading", "Sign in" }
-                form { action: "/auth/login", method: "post",
-                    label { class: "login-field", r#for: "login-username",
-                        span { class: "login-field-icon", crate::Icon { kind: "users" } }
-                        span { class: "sr-only", "Username" }
-                        input { id: "login-username", name: "username", autocomplete: "username", maxlength: "40", required: true }
-                    }
-                    label { class: "login-field", r#for: "login-password",
-                        span { class: "login-field-icon", crate::Icon { kind: "lock" } }
-                        span { class: "sr-only", "Password" }
-                        input { id: "login-password", name: "password", r#type: "password", autocomplete: "current-password", required: true }
-                    }
+            Panel { class: "add-task-panel", aria_labelledby: "sign-in-heading",
+                Heading { level: HeadingLevel::Page, id: "sign-in-heading", "Sign in" }
+                form { method: "post", onsubmit: move |event| {
+                    event.prevent_default();
+                    sign_in.call((false, form_field(&event, "username"), form_field(&event, "password")));
+                },
+                    TextField { style: FieldStyle::Login, id: "login-username", label: "Username", icon: "users",
+                        name: "username", autocomplete: "username", maxlength: "40", required: true }
+                    TextField { style: FieldStyle::Login, id: "login-password", label: "Password", icon: "lock",
+                        name: "password", kind: InputKind::Password, autocomplete: "current-password", required: true }
                     if let Some(message) = message {
-                        p { class: "form-error", role: "alert", "{message}" }
+                        Notice { kind: NoticeKind::Error, "{message}" }
                     }
-                    button { class: "primary-button", r#type: "submit", "Sign in" }
+                    Button { style: ButtonStyle::Primary, submit: true, disabled: pending(), "Sign in" }
                 }
-                form { class: "guest-signin", action: "/auth/guest", method: "post",
-                    button { class: "secondary-button", r#type: "submit", "Continue as guest" }
+                form { class: "guest-signin", method: "post", onsubmit: move |event| {
+                    event.prevent_default();
+                    sign_in.call((true, String::new(), String::new()));
+                },
+                    Button { style: ButtonStyle::Secondary, submit: true, disabled: pending(), "Continue as guest" }
                 }
             }
         }
     }
+}
+
+pub(crate) fn form_field(form: &FormData, name: &str) -> String {
+    form.values()
+        .into_iter()
+        .find_map(|(key, value)| match value {
+            FormValue::Text(text) if key == name => Some(text),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(feature = "server")]
@@ -100,11 +207,11 @@ pub mod server {
             extract::{DefaultBodyLimit, Request, State},
             http::{header, HeaderMap, HeaderValue, Method, StatusCode},
             middleware::{self, Next},
-            response::{IntoResponse, Redirect, Response},
+            response::{IntoResponse, Response},
             routing::{get, post},
-            Form, Router,
+            Form, Json, Router,
         },
-        DioxusRouterExt, ServeConfig,
+        DioxusRouterExt, FullstackState, ServeConfig,
     };
     use rusqlite::{params, OptionalExtension};
     use serde::Deserialize;
@@ -316,15 +423,16 @@ pub mod server {
             )
             .layer(DefaultBodyLimit::max(8 * 1024))
             .with_state(state.clone())
-            .serve_dioxus_application(ServeConfig::new(), App)
+            .register_server_functions()
+            .serve_static_assets()
+            .route("/", get(dioxus::server::render_handler))
+            .with_state(FullstackState::new(ServeConfig::new(), App))
             .layer(middleware::from_fn_with_state(state, guard)))
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum RequestKind {
-        HouseholdPage,
-        MemberPage,
-        AdminPage,
+        AppDocument,
         HouseholdApi,
         AdminApi,
         ActivityApi,
@@ -336,24 +444,17 @@ pub mod server {
 
     impl RequestKind {
         fn classify(path: &str) -> Self {
-            let page = path.trim_end_matches('/');
-            match page {
-                "/users" => return Self::AdminPage,
-                "/calendar" | "/recipes/new" => return Self::MemberPage,
-                "" | "/todos" | "/shopping" => return Self::HouseholdPage,
-                _ => {}
-            }
-            if page.starts_with("/recipes/") && page.ends_with("/edit") {
-                Self::MemberPage
-            } else if page == "/recipes" || page.starts_with("/recipes/") {
-                Self::HouseholdPage
+            if path == "/" {
+                Self::AppDocument
             } else if path.starts_with("/api/users") {
                 Self::AdminApi
             } else if path == "/api/session" {
                 Self::Session
             } else if path == "/api/activity" {
                 Self::ActivityApi
-            } else if path.starts_with("/calendar/")
+            } else if path
+                .strip_prefix("/calendar/")
+                .is_some_and(|suffix| !suffix.is_empty())
                 || path == "/api/calendar"
                 || path.starts_with("/api/calendar/")
             {
@@ -370,7 +471,7 @@ pub mod server {
                     .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'))
             }) {
                 Self::HouseholdApi
-            } else if path == "/login" || path.starts_with("/auth/") {
+            } else if path.starts_with("/auth/") {
                 Self::PublicAuth
             } else {
                 Self::Other
@@ -379,8 +480,7 @@ pub mod server {
 
         fn guest_denial(self, path: &str, method: &Method) -> Option<Response> {
             match self {
-                Self::MemberPage | Self::AdminPage => Some(Redirect::to("/").into_response()),
-                Self::HouseholdPage | Self::HouseholdApi | Self::ActivityApi | Self::Session
+                Self::AppDocument | Self::HouseholdApi | Self::ActivityApi | Self::Session
                     if matches!(*method, Method::GET | Method::HEAD)
                         && (self != Self::HouseholdApi || is_guest_read(path)) =>
                 {
@@ -430,9 +530,7 @@ pub mod server {
                             return private(response);
                         }
                     }
-                    if matches!(kind, RequestKind::AdminPage | RequestKind::AdminApi)
-                        && !viewer.is_admin()
-                    {
+                    if kind == RequestKind::AdminApi && !viewer.is_admin() {
                         return private(StatusCode::FORBIDDEN.into_response());
                     }
                     if let Viewer::Member(member) = &viewer {
@@ -449,14 +547,7 @@ pub mod server {
                         request.extensions_mut().insert(state.steam.clone());
                     }
                 }
-                None if matches!(
-                    kind,
-                    RequestKind::HouseholdPage | RequestKind::MemberPage | RequestKind::AdminPage
-                ) =>
-                {
-                    return private(Redirect::to("/login").into_response());
-                }
-                None if kind != RequestKind::Session => {
+                None if !matches!(kind, RequestKind::Session | RequestKind::AppDocument) => {
                     return private(StatusCode::UNAUTHORIZED.into_response());
                 }
                 None => {}
@@ -475,13 +566,14 @@ pub mod server {
     fn classifies_request_paths() {
         use RequestKind::*;
         for (path, expected) in [
-            ("/", HouseholdPage),
-            ("/todos/", HouseholdPage),
-            ("/shopping", HouseholdPage),
-            ("/recipes/42/edit", MemberPage),
-            ("/recipes/new", MemberPage),
-            ("/calendar/", MemberPage),
-            ("/users/", AdminPage),
+            ("/", AppDocument),
+            ("/login", Other),
+            ("/todos/", Other),
+            ("/shopping", Other),
+            ("/recipes/42/edit", Other),
+            ("/recipes/new", Other),
+            ("/calendar/", Other),
+            ("/users/", Other),
             ("/api/users/create", AdminApi),
             ("/api/users-extra", AdminApi),
             ("/api/todos", HouseholdApi),
@@ -496,7 +588,6 @@ pub mod server {
             ("/api/activity", ActivityApi),
             ("/api/session", Session),
             ("/api/session/", Other),
-            ("/login", PublicAuth),
             ("/auth/guest", PublicAuth),
             ("/auth/logout", PublicAuth),
             ("/healthz", Other),
@@ -510,10 +601,6 @@ pub mod server {
     fn guests_can_only_read_allowed_pages_and_apis() {
         for path in [
             "/",
-            "/todos",
-            "/shopping",
-            "/recipes",
-            "/recipes/42",
             "/api/session",
             "/api/todos",
             "/api/shopping",
@@ -527,12 +614,6 @@ pub mod server {
                     .is_none(),
                 "{path}"
             );
-        }
-        for path in ["/calendar", "/users", "/recipes/new", "/recipes/42/edit"] {
-            let denied = RequestKind::classify(path)
-                .guest_denial(path, &Method::GET)
-                .unwrap();
-            assert_eq!(denied.headers()[header::LOCATION], "/", "{path}");
         }
         for (method, path) in [
             (Method::POST, "/api/todos/change"),
@@ -577,10 +658,10 @@ pub mod server {
     ) -> Response {
         let username = accounts::username(&credentials.username).unwrap_or_default();
         if !state.attempts.lock().unwrap().allow(&username) {
-            return Redirect::to("/login?error=retry").into_response();
+            return (StatusCode::TOO_MANY_REQUESTS, Json("retry")).into_response();
         }
         let Ok(slot) = state.verification_slots.clone().try_acquire_owned() else {
-            return Redirect::to("/login?error=retry").into_response();
+            return (StatusCode::TOO_MANY_REQUESTS, Json("retry")).into_response();
         };
         let previous = state.token(&headers);
         let dummy_hash = state.dummy_hash.clone();
@@ -592,11 +673,11 @@ pub mod server {
         match result {
             Ok(Some(token)) => (
                 [(header::SET_COOKIE, state.cookie(&token, SESSION_SECONDS))],
-                Redirect::to("/"),
+                Json("ok"),
             )
                 .into_response(),
-            Ok(None) => Redirect::to("/login?error=credentials").into_response(),
-            Err(_) => Redirect::to("/login?error=unavailable").into_response(),
+            Ok(None) => (StatusCode::UNAUTHORIZED, Json("credentials")).into_response(),
+            Err(_) => (StatusCode::SERVICE_UNAVAILABLE, Json("unavailable")).into_response(),
         }
     }
 
@@ -619,16 +700,12 @@ pub mod server {
                     .into_response();
             }
         }
-        (
-            [(header::SET_COOKIE, state.cookie("", 0))],
-            Redirect::to("/login"),
-        )
-            .into_response()
+        ([(header::SET_COOKIE, state.cookie("", 0))], Json("ok")).into_response()
     }
 
     async fn sign_in_as_guest(State(state): State<AuthState>, headers: HeaderMap) -> Response {
         if !state.guest_attempts.lock().unwrap().allow() {
-            return Redirect::to("/login?error=retry").into_response();
+            return (StatusCode::TOO_MANY_REQUESTS, Json("retry")).into_response();
         }
         let previous = state.token(&headers);
         match run_blocking(move || issue_guest_session(&mut connection()?, previous)).await {
@@ -637,10 +714,10 @@ pub mod server {
                     header::SET_COOKIE,
                     state.cookie(&token, GUEST_SESSION_SECONDS),
                 )],
-                Redirect::to("/"),
+                Json("ok"),
             )
                 .into_response(),
-            Err(_) => Redirect::to("/login?error=unavailable").into_response(),
+            Err(_) => (StatusCode::SERVICE_UNAVAILABLE, Json("unavailable")).into_response(),
         }
     }
 

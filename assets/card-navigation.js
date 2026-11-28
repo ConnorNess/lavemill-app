@@ -20,18 +20,56 @@
         return bottom > 0 && top < root.clientHeight && right > 0 && left < root.clientWidth;
     };
 
-    window.lavemillNavigate = async (path, navigate, { replacing = false, blocked, savedScroll } = {}) => {
+    const incomingSelector = (panel) => `${pageSelector}[data-navigation-page="${CSS.escape(panel)}"]`;
+    const restoreScroll = ([left, top]) => window.scrollTo({ left, top, behavior: "instant" });
+    const focusPage = (page) => page.focus({ preventScroll: true });
+    const afterMount = (panel, update) => {
+        const finish = () => {
+            observer.disconnect();
+            clearTimeout(timeout);
+        };
+        const detect = () => {
+            const page = document.querySelector(incomingSelector(panel));
+            if (!page) return;
+            finish();
+            update(page);
+        };
+        const observer = new MutationObserver(detect);
+        observer.observe(document.body, {
+            childList: true, subtree: true, attributes: true,
+            attributeFilter: ["data-navigation-page"],
+        });
+        const timeout = setTimeout(finish, 1000);
+        detect();
+    };
+
+    window.lavemillStopTransition = () => stopActiveTransition?.();
+    window.lavemillNavigate = async (to, navigate, { replacing = false, blocked, savedScroll, skip } = {}) => {
         if (root.classList.contains(activeClass)) {
-            if (replacing) navigate();
-            else blocked?.();
+            if (replacing) {
+                stopActiveTransition?.();
+                navigate();
+                afterMount(to, (page) => {
+                    restoreScroll(savedScroll ?? [0, 0]);
+                    focusPage(page);
+                });
+            } else blocked?.();
             return;
         }
 
         const outgoingPage = document.querySelector(pageSelector);
         const from = outgoingPage?.dataset.navigationPage;
-        const to = new URL(path, location.href).pathname;
-        if (!from || from === to || !canAnimate()) {
+        if (from === to) {
             navigate();
+            if (savedScroll) restoreScroll(savedScroll);
+            return;
+        }
+        if (!from || skip || !canAnimate()) {
+            navigate();
+            afterMount(to, (page) => {
+                restoreScroll(savedScroll ?? [0, 0]);
+                focusPage(page);
+            });
             return;
         }
 
@@ -87,15 +125,11 @@
                     resolve();
                 };
                 const findPage = () => {
-                    const incomingPage = document.querySelector(
-                        `${pageSelector}[data-navigation-page="${CSS.escape(to)}"]`,
-                    );
+                    const incomingPage = document.querySelector(incomingSelector(to));
                     if (!incomingPage) return;
-                    if (savedScroll) {
-                        // The browser pauses animation frames before capturing the incoming page.
-                        const [left, top] = savedScroll;
-                        window.scrollTo({ left, top, behavior: "instant" });
-                    }
+                    // Animation frames pause before the incoming snapshot.
+                    restoreScroll(savedScroll ?? [0, 0]);
+                    focusPage(incomingPage);
 
                     const landingCard = to === "/" ? findCard(incomingPage, from) : null;
                     const section = from.split("/", 2).join("/");
@@ -143,24 +177,4 @@
             for (const [element, name] of namedElements) element.style.viewTransitionName = name;
         }
     };
-
-    window.addEventListener("popstate", (event) => {
-        if (!event.isTrusted) return;
-        if (stopActiveTransition) {
-            stopActiveTransition();
-            return;
-        }
-
-        const from = document.querySelector(pageSelector)?.dataset.navigationPage;
-        const to = location.pathname;
-        if (!from || from === to || to === "/login" || event.hasUAVisualTransition || !canAnimate()) return;
-        const savedScroll = event.state;
-        if (!Array.isArray(savedScroll) || savedScroll.length !== 2 || !savedScroll.every(Number.isFinite)) return;
-
-        // Let Dioxus handle the original history state after the browser captures the outgoing page.
-        event.stopImmediatePropagation();
-        void window.lavemillNavigate(location.href, () => {
-            window.dispatchEvent(new PopStateEvent("popstate", { state: event.state }));
-        }, { savedScroll });
-    }, { capture: true });
 })();

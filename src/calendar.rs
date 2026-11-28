@@ -1,4 +1,7 @@
-use crate::{CardHeading, Route};
+use crate::ui::{
+    Button, ButtonStyle, CardHeading, Heading, HeadingLevel, Notice, NoticeKind, Panel, PanelStyle,
+};
+use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +13,13 @@ pub enum Provider {
 }
 
 impl Provider {
+    pub(crate) fn notice(self, code: &str) -> String {
+        match self {
+            Self::Google => code.into(),
+            Self::Outlook => format!("outlook_{code}"),
+        }
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             Self::Google => "google",
@@ -23,6 +33,20 @@ impl Provider {
             Self::Outlook => "Outlook",
         }
     }
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) enum CalendarAction {
+    Notice(String),
+    Authorize(String),
+}
+
+type CalendarCommand = (Provider, &'static str, Vec<(&'static str, String)>);
+
+#[derive(Clone, Copy)]
+struct CalendarCommands {
+    submit: Callback<CalendarCommand>,
+    pending: Signal<bool>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -163,7 +187,7 @@ fn calendar_context() -> Result<
 #[component]
 pub fn CalendarNoAccess() -> Element {
     rsx! {
-        section { class: "dashboard-card calendar-no-access", aria_labelledby: "calendar-title",
+        Panel { style: PanelStyle::Dashboard, class: "calendar-no-access", aria_labelledby: "calendar-title",
             CardHeading {
                 icon: "calendar", title: "Shared Calendar", id: "calendar-title", count: String::new(),
             }
@@ -180,7 +204,7 @@ pub fn CalendarCard() -> Element {
     let agenda = agenda.read();
     rsx! {
         crate::card_navigation::HomeCard {
-            to: Route::Calendar { view: None, date: None, notice: None },
+            to: AppView::Calendar { view: None, date: None, notice: None },
             label: "Open shared calendar", heading: "calendar-title",
             CardHeading {
                 icon: "calendar",
@@ -192,12 +216,12 @@ pub fn CalendarCard() -> Element {
                 match agenda.as_ref() {
                     Some(Ok(Some(agenda))) => rsx! {
                         if agenda.incomplete {
-                            p { role: "status", "Some shared calendars could not be loaded." }
+                            Notice { kind: NoticeKind::Status, "Some shared calendars could not be loaded." }
                         }
                         if !agenda.has_shared_calendars {
                             p { "Your household hasn’t shared a calendar yet." }
                             crate::card_navigation::NavigationLink {
-                                to: Route::Calendar {
+                                to: AppView::Calendar {
                                     view: None,
                                     date: None,
                                     notice: Some("manage".into()),
@@ -209,7 +233,7 @@ pub fn CalendarCard() -> Element {
                         }
                         for day in &agenda.days {
                             section { key: "{day.date}", class: "agenda-group",
-                                h3 { class: "agenda-date",
+                                Heading { level: HeadingLevel::Subsection, class: "agenda-date",
                                     "{day.label}"
                                     span { "{day.date}" }
                                 }
@@ -231,7 +255,7 @@ pub fn CalendarCard() -> Element {
                         p { "Calendar linking is unavailable on this server." }
                     },
                     Some(Err(_)) => rsx! {
-                        p { role: "alert", "Could not load the shared calendar. Reload to try again." }
+                        Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
                     },
                     None => rsx! {
                         p { "Loading the shared calendar…" }
@@ -245,6 +269,40 @@ pub fn CalendarCard() -> Element {
 #[component]
 pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<String>) -> Element {
     let mut manage_open = use_signal(|| notice.is_some());
+    let mut command_notice = use_signal(|| None::<String>);
+    let mut revision = use_signal(|| 0_u64);
+    let mut pending = use_signal(|| false);
+    let submit = Callback::new(move |(provider, action, fields): CalendarCommand| {
+        if pending() {
+            return;
+        }
+        pending.set(true);
+        command_notice.set(None);
+        spawn(async move {
+            let fields: Vec<_> = fields
+                .iter()
+                .map(|(name, value)| (*name, value.as_str()))
+                .collect();
+            let path = format!("/calendar/{}/{action}", provider.key());
+            match crate::auth::post_form::<CalendarAction>(&path, &fields).await {
+                Ok(CalendarAction::Authorize(url)) => {
+                    let launch = document::eval("window.location.assign(await dioxus.recv());");
+                    if launch.send(url).is_ok() {
+                        return;
+                    }
+                    command_notice.set(Some(provider.notice("failed")));
+                }
+                Ok(CalendarAction::Notice(notice)) => {
+                    command_notice.set(Some(notice));
+                    revision += 1;
+                }
+                Err(()) => command_notice.set(Some(provider.notice("failed"))),
+            }
+            pending.set(false);
+        });
+    });
+    use_context_provider(|| CalendarCommands { submit, pending });
+    let notice = command_notice().or(notice);
     let (notice_provider, notice) = match notice.as_deref() {
         Some(notice) if notice.starts_with("outlook_") => {
             (Provider::Outlook, notice.strip_prefix("outlook_"))
@@ -273,10 +331,9 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
         main { id: "main", class: "dashboard interior-page calendar-page", tabindex: "-1", "data-navigation-page": "/calendar",
             document::Title { "Lavemill - Calendar" }
             div { class: "calendar-heading",
-                h1 { "Calendar" }
-                button {
-                    class: "secondary-button",
-                    r#type: "button",
+                Heading { level: HeadingLevel::Page, "Calendar" }
+                Button {
+                    style: ButtonStyle::Secondary,
                     aria_expanded: manage_open(),
                     aria_controls: "calendar-connections",
                     onclick: move |_| manage_open.toggle(),
@@ -289,21 +346,21 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
                 aria_label: "Calendar connections",
                 if manage_open() {
                     if let Some(message) = message {
-                        p { role: "status", "{message}" }
+                        Notice { kind: NoticeKind::Status, "{message}" }
                     }
                     div { class: "calendar-connections",
-                        CalendarConnection { provider: Provider::Google }
-                        CalendarConnection { provider: Provider::Outlook }
+                        CalendarConnection { provider: Provider::Google, revision: revision() }
+                        CalendarConnection { provider: Provider::Outlook, revision: revision() }
                     }
                 }
             }
-            CalendarPeriod { view, date }
+            CalendarPeriod { view, date, revision: revision() }
         }
     }
 }
 
-fn period_route(view: Option<String>, date: String) -> Route {
-    Route::Calendar {
+fn period_route(view: Option<String>, date: String) -> AppView {
+    AppView::Calendar {
         view,
         date: Some(date),
         notice: None,
@@ -311,11 +368,15 @@ fn period_route(view: Option<String>, date: String) -> Route {
 }
 
 #[component]
-fn CalendarPeriod(view: Option<String>, date: Option<String>) -> Element {
+fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> Element {
     let mut selected_day = use_signal(|| None::<String>);
-    let data = use_server_future(use_reactive!(|(view, date)| {
-        if selected_day.peek().is_some() {
+    let mut last_period = use_signal(|| (view.clone(), date.clone()));
+    let data = use_server_future(use_reactive!(|(view, date, revision)| {
+        let _ = revision;
+        let period = (view.clone(), date.clone());
+        if *last_period.peek() != period {
             selected_day.set(None);
+            last_period.set(period);
         }
         calendar_view(CalendarViewQuery { view, date })
     }))?;
@@ -354,44 +415,44 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>) -> Element {
     };
     let Ok(data) = result else {
         return rsx! {
-            p { role: "alert", "Could not load the shared calendar. Reload to try again." }
+            Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
         };
     };
     let selected = selected_day().unwrap_or_else(|| data.date.clone());
     let view = if data.month { "month" } else { "week" };
     rsx! {
         div { class: "calendar-toolbar",
-            h2 { "{data.label}" }
+            Heading { "{data.label}" }
             div { class: "calendar-toolbar-actions",
                 nav { class: "calendar-nav", aria_label: "Calendar view",
-                    Link {
+                    crate::card_navigation::NavigationLink {
                         to: period_route(Some("week".into()), selected.clone()),
-                        class: if !data.month { "calendar-view-active" },
-                        aria_label: if data.month { "Week" } else { "Week (current view)" },
+                        class: (!data.month).then_some("calendar-view-active"),
+                        aria_label: Some(if data.month { "Week" } else { "Week (current view)" }),
                         "Week"
                     }
-                    Link {
+                    crate::card_navigation::NavigationLink {
                         to: period_route(Some("month".into()), selected.clone()),
-                        class: if data.month { "calendar-view-active" },
-                        aria_label: if data.month { "Month (current view)" } else { "Month" },
+                        class: data.month.then_some("calendar-view-active"),
+                        aria_label: Some(if data.month { "Month (current view)" } else { "Month" }),
                         "Month"
                     }
                 }
                 nav { class: "calendar-nav", aria_label: "Calendar dates",
-                    Link { to: period_route(Some(view.into()), data.previous.clone()),
+                    crate::card_navigation::NavigationLink { to: period_route(Some(view.into()), data.previous.clone()),
                         "Previous"
                     }
-                    Link { to: period_route(Some(view.into()), data.today.clone()),
+                    crate::card_navigation::NavigationLink { to: period_route(Some(view.into()), data.today.clone()),
                         "Today"
                     }
-                    Link { to: period_route(Some(view.into()), data.next.clone()),
+                    crate::card_navigation::NavigationLink { to: period_route(Some(view.into()), data.next.clone()),
                         "Next"
                     }
                 }
             }
         }
         if data.incomplete {
-            p { role: "status", "Some shared calendars could not be loaded." }
+            Notice { kind: NoticeKind::Status, "Some shared calendars could not be loaded." }
         }
         if !data.configured {
             p { class: "row-note", "Calendar linking is unavailable on this server." }
@@ -434,11 +495,9 @@ fn MonthGrid(
                     }
                 }
                 for day in &days {
-                    button {
+                    Button {
                         key: "{day.date}",
-                        class: "calendar-month-day",
-                        class: if day.outside_month { "calendar-outside-month" },
-                        r#type: "button",
+                        class: if day.outside_month { "calendar-month-day calendar-outside-month" } else { "calendar-month-day" },
                         aria_current: if day.date == today { "date" } else { "false" },
                         aria_pressed: day.date == selected,
                         aria_controls: "calendar-day-events",
@@ -463,7 +522,7 @@ fn MonthGrid(
                 id: "calendar-day-events",
                 class: "calendar-day-details surface-panel",
                 aria_labelledby: "calendar-day-title",
-                h3 { id: "calendar-day-title", "{day.label}" }
+                Heading { level: HeadingLevel::Subsection, id: "calendar-day-title", "{day.label}" }
                 if day.events.is_empty() {
                     p { class: "row-note", "No shared events on this day." }
                 } else {
@@ -493,7 +552,7 @@ fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
                 div { class: "calendar-week-row calendar-week-head",
                     span {}
                     for day in &days {
-                        h3 {
+                        Heading { level: HeadingLevel::Subsection,
                             key: "{day.date}",
                             aria_label: "{day.label}",
                             class: if day.date == today { "calendar-today" },
@@ -607,30 +666,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn calendar_routes_round_trip_view_date_and_oauth_notice() {
-        assert_eq!(
-            "/calendar".parse::<Route>().unwrap(),
-            Route::Calendar {
-                view: None,
-                date: None,
-                notice: None,
-            }
-        );
-        let route = period_route(Some("month".into()), "2026-12-31".into());
-        assert_eq!(route.to_string().parse::<Route>().unwrap(), route);
-        assert_eq!(
-            "/calendar?notice=outlook_cancelled"
-                .parse::<Route>()
-                .unwrap(),
-            Route::Calendar {
-                view: None,
-                date: None,
-                notice: Some("outlook_cancelled".into())
-            }
-        );
-    }
-
-    #[test]
     fn week_grid_gives_overlapping_events_separate_lanes() {
         let event = |start, end| CalendarViewEvent {
             minutes: Some((start, end)),
@@ -652,19 +687,20 @@ mod tests {
 }
 
 #[component]
-fn CalendarConnection(provider: Provider) -> Element {
-    let status = use_server_future(move || async move {
+fn CalendarConnection(provider: Provider, revision: u64) -> Element {
+    let commands = use_context::<CalendarCommands>();
+    let status = use_server_future(use_reactive!(|(revision,)| async move {
+        let _ = revision;
         match provider {
             Provider::Google => connection_status().await,
             Provider::Outlook => outlook_status().await,
         }
-    })?;
+    }))?;
     let status = status.read();
     let name = provider.label();
-    let key = provider.key();
     rsx! {
-        section { class: "add-task-panel calendar-settings surface-panel",
-            h2 { "{name}" }
+        Panel { class: "add-task-panel calendar-settings",
+            Heading { "{name}" }
             match status.as_ref() {
                 Some(Ok(ConnectionStatus::Connected { selected, shared, choices })) => {
                     rsx! {
@@ -675,8 +711,11 @@ fn CalendarConnection(provider: Provider) -> Element {
                             choices: choices.clone(),
                         }
                         ConnectButton { provider, reconnect: true }
-                        form { action: "/calendar/{key}/disconnect", method: "post",
-                            button { class: "undo-button", r#type: "submit", "Disconnect {name}" }
+                        form { method: "post", onsubmit: move |event| {
+                            event.prevent_default();
+                            commands.submit.call((provider, "disconnect", Vec::new()));
+                        },
+                            Button { style: ButtonStyle::Quiet, submit: true, disabled: (commands.pending)(), "Disconnect {name}" }
                         }
                     }
                 }
@@ -687,7 +726,7 @@ fn CalendarConnection(provider: Provider) -> Element {
                     p { "{name} linking is unavailable on this server." }
                 },
                 Some(Err(_)) => rsx! {
-                    p { role: "alert", "Could not check your calendar connection. Reload to try again." }
+                    Notice { kind: NoticeKind::Alert, "Could not check your calendar connection. Reload to try again." }
                 },
                 None => rsx! {
                     p { "Checking your calendar connection…" }
@@ -704,6 +743,7 @@ fn CalendarSharing(
     shared: bool,
     choices: CalendarChoices,
 ) -> Element {
+    let commands = use_context::<CalendarCommands>();
     let name = provider.label();
     let key = provider.key();
     let (selected_is_available, share_status) = match &choices {
@@ -733,58 +773,55 @@ fn CalendarSharing(
     };
     rsx! {
         if let Some(message) = share_status {
-            p { role: "status", "{message}" }
+            Notice { kind: NoticeKind::Status, "{message}" }
         }
         if let CalendarChoices::Available(calendars) = choices {
             if calendars.is_empty() {
                 p { "There are no readable calendars on this account." }
             } else {
-                form { action: "/calendar/{key}/select", method: "post",
-                    label { r#for: "selected-calendar-{key}", "Calendar" }
-                    select {
-                        id: "selected-calendar-{key}",
-                        name: "calendar_id",
-                        required: true,
-                        option {
-                            value: "",
-                            disabled: true,
-                            selected: !selected_is_available,
-                            "Choose a calendar"
-                        }
-                        for calendar in calendars {
-                            option {
-                                key: "{calendar.id}",
-                                value: "{calendar.id}",
-                                selected: Some(&calendar.id) == selected.as_ref(),
-                                "{calendar.name}"
-                            }
-                        }
+                form { method: "post", onsubmit: move |event| {
+                    event.prevent_default();
+                    commands.submit.call((provider, "select", vec![("calendar_id", crate::auth::form_field(&event, "calendar_id"))]));
+                },
+                    crate::ui::NativeSelectField {
+                        id: "selected-calendar-{key}", label: "Calendar", name: "calendar_id",
+                        value: selected.clone().filter(|_| selected_is_available),
+                        options: calendars.into_iter().map(|calendar| (calendar.id, calendar.name)).collect(),
+                        placeholder: "Choose a calendar", required: true,
                     }
-                    button { class: "primary-button", r#type: "submit", "Save calendar selection" }
+                    Button { style: ButtonStyle::Primary, submit: true, disabled: (commands.pending)(), "Save calendar selection" }
                 }
             }
         }
         if let Some(id) = selected.filter(|_| shared || selected_is_available) {
-            form { action: "/calendar/{key}/share", method: "post",
+            form { method: "post", onsubmit: move |event| {
+                event.prevent_default();
+                commands.submit.call((provider, "share", vec![
+                    ("calendar_id", crate::auth::form_field(&event, "calendar_id")),
+                    ("shared", (!shared).to_string()),
+                ]));
+            },
                 input { r#type: "hidden", name: "calendar_id", value: "{id}" }
                 if shared {
                     p { "This calendar is shared with your household." }
-                    button {
-                        class: "undo-button",
-                        r#type: "submit",
+                    Button {
+                        style: ButtonStyle::Quiet,
+                        submit: true,
                         name: "shared",
                         value: "false",
+                        disabled: (commands.pending)(),
                         "Stop sharing"
                     }
                 } else {
                     p {
                         "Share this calendar to show event titles and times to signed-in household members. Events marked private appear as Busy."
                     }
-                    button {
-                        class: "primary-button",
-                        r#type: "submit",
+                    Button {
+                        style: ButtonStyle::Primary,
+                        submit: true,
                         name: "shared",
                         value: "true",
+                        disabled: (commands.pending)(),
                         "Share with household"
                     }
                 }
@@ -795,12 +832,15 @@ fn CalendarSharing(
 
 #[component]
 fn ConnectButton(provider: Provider, reconnect: bool) -> Element {
-    let key = provider.key();
+    let commands = use_context::<CalendarCommands>();
     let action = if reconnect { "Reconnect" } else { "Connect" };
     let name = provider.label();
     rsx! {
-        form { action: "/calendar/{key}/connect", method: "post",
-            button { class: "primary-button", r#type: "submit", "{action} {name}" }
+        form { method: "post", onsubmit: move |event| {
+            event.prevent_default();
+            commands.submit.call((provider, "connect", Vec::new()));
+        },
+            Button { style: ButtonStyle::Primary, submit: true, disabled: (commands.pending)(), "{action} {name}" }
         }
     }
 }

@@ -1,24 +1,22 @@
 use super::{
     add_recipe_ingredients, AddRecipeIngredients, Ingredient, IngredientPosition, Section,
 };
-use crate::{card_navigation::NavigationLink, Route};
+use crate::ui::{
+    set_dialog_open, Button, ButtonStyle, Checkbox, CheckboxStyle, Dialog, DialogActions, Heading,
+    HeadingLevel, Notice, NoticeKind,
+};
+use crate::{card_navigation::NavigationLink, AppView};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
 
-const OPEN_PICKER: &str = r#"
-    const dialog = document.getElementById("recipe-shopping-picker");
-    dialog.oncancel = (event) => {
-        if (dialog.querySelector("fieldset").disabled) event.preventDefault();
-    };
-    dialog.showModal();
-"#;
-const CLOSE_PICKER: &str = r#"document.getElementById("recipe-shopping-picker").close();"#;
+const SHOPPING_DIALOG: &str = "recipe-shopping-picker";
 
 #[component]
 pub(super) fn ShoppingPicker(
     id: i64,
     revision: i64,
     sections: Vec<Section<Ingredient>>,
+    on_reload: EventHandler<()>,
 ) -> Element {
     let mut selection = use_signal(BTreeSet::<IngredientPosition>::new);
     let mut pending = use_signal(|| false);
@@ -28,9 +26,8 @@ pub(super) fn ShoppingPicker(
     let sections_for_open = sections.clone();
 
     rsx! {
-        button {
-            r#type: "button",
-            class: "recipe-action recipe-control secondary-button",
+        Button {
+            style: ButtonStyle::Secondary, class: "recipe-action recipe-control",
             onclick: move |_| {
                 if pending() {
                     return;
@@ -43,21 +40,19 @@ pub(super) fn ShoppingPicker(
                 if !stale() {
                     error.set("");
                 }
-                let _ = document::eval(OPEN_PICKER);
+                set_dialog_open(SHOPPING_DIALOG, true);
             },
             "Add to shopping list"
         }
-        div { class: "recipe-shopping-feedback", role: "status",
+        Notice { kind: NoticeKind::Status, class: "recipe-shopping-feedback",
             if let Some((added, skipped)) = feedback() {
-                p { "Added {added}. Skipped {skipped} already on the shopping list." }
+                "Added {added}. Skipped {skipped} already on the shopping list."
             }
         }
         if feedback().is_some() {
-            NavigationLink { to: Route::Shopping {}, anchor: true, "View shopping list" }
+            NavigationLink { class: "recipe-shopping-link", to: AppView::Shopping {}, anchor: true, "View shopping list" }
         }
-        dialog { id: "recipe-shopping-picker", class: "recipe-shopping-picker surface-panel",
-            aria_labelledby: "recipe-shopping-picker-title",
-            h2 { id: "recipe-shopping-picker-title", "Add to shopping list" }
+        Dialog { id: SHOPPING_DIALOG, class: "recipe-shopping-picker", title: "Add to shopping list",
             form {
                 onsubmit: move |event| {
                     event.prevent_default();
@@ -71,7 +66,7 @@ pub(super) fn ShoppingPicker(
                         match add_recipe_ingredients(id, revision, positions).await {
                             Ok(AddRecipeIngredients::Added { added, skipped }) => {
                                 feedback.set(Some((added, skipped)));
-                                let _ = document::eval(CLOSE_PICKER);
+                                set_dialog_open(SHOPPING_DIALOG, false);
                             }
                             Ok(AddRecipeIngredients::InvalidSelection) => {
                                 error.set("Choose ingredients and try again.");
@@ -91,24 +86,21 @@ pub(super) fn ShoppingPicker(
                         for (section_index, section) in sections.iter().enumerate() {
                             div { key: "{section_index}", class: "recipe-shopping-section",
                                 if let Some(heading) = &section.heading {
-                                    h3 { "{heading}" }
+                                    Heading { level: HeadingLevel::Subsection, "{heading}" }
                                 }
                                 for (entry_index, ingredient) in section.entries.iter().enumerate() {
                                     {
                                         let position = (section_index, entry_index);
                                         rsx! {
-                                            label { key: "{entry_index}",
-                                                input {
-                                                    r#type: "checkbox",
-                                                    checked: selection.read().contains(&position),
-                                                    onchange: move |event| {
-                                                        if event.checked() {
-                                                            selection.write().insert(position);
-                                                        } else {
-                                                            selection.write().remove(&position);
-                                                        }
-                                                    },
-                                                }
+                                            Checkbox { key: "{entry_index}", style: CheckboxStyle::Labelled,
+                                                checked: selection.read().contains(&position),
+                                                on_change: move |checked| {
+                                                    if checked {
+                                                        selection.write().insert(position);
+                                                    } else {
+                                                        selection.write().remove(&position);
+                                                    }
+                                                },
                                                 span {
                                                     "{ingredient.name}"
                                                     if let Some(quantity) = &ingredient.quantity {
@@ -123,26 +115,27 @@ pub(super) fn ShoppingPicker(
                         }
                     }
                     if !error().is_empty() {
-                        p { class: "form-error", role: "alert", "{error}" }
+                        Notice { kind: NoticeKind::Error, "{error}" }
                     }
-                    div { class: "recipe-shopping-actions",
-                        button {
-                            r#type: "button",
-                            class: "recipe-control secondary-button",
-                            onclick: move |_| { let _ = document::eval(CLOSE_PICKER); },
+                    DialogActions {
+                        Button {
+                            style: ButtonStyle::Secondary, class: "recipe-control",
+                            onclick: move |_| set_dialog_open(SHOPPING_DIALOG, false),
                             "Cancel"
                         }
                         if stale() {
-                            button {
-                                r#type: "button",
-                                class: "recipe-control primary-button",
-                                onclick: move |_| { let _ = document::eval("window.location.reload();"); },
+                            Button {
+                                style: ButtonStyle::Primary, class: "recipe-control",
+                                onclick: move |_| {
+                                    set_dialog_open(SHOPPING_DIALOG, false);
+                                    on_reload.call(());
+                                },
                                 "Reload recipe"
                             }
                         } else {
-                            button {
-                                r#type: "submit",
-                                class: "recipe-control primary-button",
+                            Button {
+                                submit: true,
+                                style: ButtonStyle::Primary, class: "recipe-control",
                                 disabled: selection.read().is_empty(),
                                 if pending() { "Adding…" } else { "Add selected ingredients" }
                             }

@@ -1,5 +1,9 @@
-use super::{CardHeading, Route};
+use super::AppView;
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
+use crate::ui::{
+    Button, ButtonStyle, CardHeading, Checkbox, CountBadge, FieldStyle, Heading, HeadingLevel,
+    Notice, NoticeKind, Panel, TextField,
+};
 use dioxus::prelude::*;
 
 #[derive(Clone, PartialEq)]
@@ -68,7 +72,7 @@ pub(super) fn ShoppingCard() -> Element {
         .or_else(|| initial.as_ref()?.as_ref().ok());
     rsx! {
         crate::card_navigation::HomeCard {
-            to: Route::Shopping {}, label: "Open shopping list", heading: "shopping-title", scrollable: true,
+            to: AppView::Shopping {}, label: "Open shopping list", heading: "shopping-title", scrollable: true,
             CardHeading { icon: "shopping", title: "Shopping List", id: "shopping-title",
                 count: match items {
                     Some(items) => format!("{} to get", items.iter().filter(|item| !item.checked).count()),
@@ -77,11 +81,11 @@ pub(super) fn ShoppingCard() -> Element {
             }
             div { class: "card-body",
                 if (actions.refresh_failed)() {
-                    p { class: "form-error", role: "alert", "Your change was saved, but the shopping list could not refresh. Reload the page to try again." }
+                    Notice { kind: NoticeKind::Error, "Your change was saved, but the shopping list could not refresh. Reload the page to try again." }
                 }
                 if let Some(items) = items {
                     if !items.iter().any(|item| !item.checked) {
-                        p { class: "shopping-empty", "Nothing to pick up." }
+                        Notice { kind: NoticeKind::Empty, class: "shopping-empty", "Nothing to pick up." }
                     }
                     ul { class: "item-list shopping-list",
                         for item in items.iter().filter(|item| !item.checked) {
@@ -89,7 +93,7 @@ pub(super) fn ShoppingCard() -> Element {
                         }
                     }
                     if items.iter().any(|item| item.checked) {
-                        h3 { class: "list-divider", "Already picked up" }
+                        Heading { level: HeadingLevel::Subsection, class: "list-divider", "Already picked up" }
                         ul { class: "item-list shopping-list",
                             for item in items.iter().filter(|item| item.checked) {
                                 PreviewRow { key: "{item.id}", item: item.clone() }
@@ -97,9 +101,9 @@ pub(super) fn ShoppingCard() -> Element {
                         }
                     }
                 } else if matches!(initial.as_ref(), Some(Err(_))) {
-                    p { class: "form-error", role: "alert", "Could not load the shopping list." }
+                    Notice { kind: NoticeKind::Error, "Could not load the shopping list." }
                 } else {
-                    p { class: "shopping-empty", role: "status", "Loading shopping list…" }
+                    Notice { kind: NoticeKind::Status, class: "shopping-empty", "Loading shopping list…" }
                 }
             }
         }
@@ -118,7 +122,7 @@ fn PreviewRow(item: ShoppingItem) -> Element {
             div { class: "row-copy",
                 span { class: "row-title", "{item.name}" }
                 if let Some(quantity) = item.quantity { span { class: "row-note", "{quantity}" } }
-                if !error().is_empty() { p { class: "form-error", role: "alert", "{error}" } }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, "{error}" } }
             }
         }
     }
@@ -142,14 +146,14 @@ pub(super) fn Shopping() -> Element {
         document::Title { "Lavemill · Shopping List" }
         main { id: "main", class: "dashboard interior-page shopping-page", tabindex: "-1", "data-navigation-page": "/shopping",
             div { class: "shopping-heading",
-                h1 { "Shopping List" }
+                Heading { level: HeadingLevel::Page, "Shopping List" }
             }
             if refresh_failed || load_failed {
-                p { class: "form-error", role: "alert",
+                Notice { kind: NoticeKind::Error,
                     if items.is_some() { "Your change was saved, but the list could not refresh." }
                     else { "Could not load the shopping list." }
                 }
-                button { class: "secondary-button", disabled: (actions.pending)(),
+                Button { style: ButtonStyle::Secondary, disabled: (actions.pending)(),
                     onclick: move |_| async move {
                         let mut actions = actions;
                         actions.pending.set(true);
@@ -168,7 +172,7 @@ pub(super) fn Shopping() -> Element {
                     ShoppingGroup { checked: true, items: items.iter().filter(|item| item.checked).cloned().collect(), editing }
                 }
             } else if !load_failed {
-                p { class: "shopping-empty", role: "status", "Loading shopping list…" }
+                Notice { kind: NoticeKind::Status, class: "shopping-empty", "Loading shopping list…" }
             }
         }
     }
@@ -179,13 +183,13 @@ fn ShoppingGroup(checked: bool, items: Vec<ShoppingItem>, editing: Signal<Option
     let guest = crate::auth::use_is_guest();
     let title = if checked { "Picked up" } else { "To get" };
     rsx! {
-        section { class: "shopping-group surface-panel", aria_label: title,
+        Panel { class: "shopping-group", aria_label: "{title}",
             div { class: "shopping-group-heading",
-                h2 { "{title}" }
-                span { class: "count-badge", "{items.len()}" }
+                Heading { "{title}" }
+                CountBadge { "{items.len()}" }
             }
             if items.is_empty() {
-                p { class: "shopping-empty", if checked { "No items picked up." } else { "Nothing to pick up." } }
+                Notice { kind: NoticeKind::Empty, class: "shopping-empty", if checked { "No items picked up." } else { "Nothing to pick up." } }
             } else {
                 ul { class: "item-list shopping-page-list",
                     for item in items {
@@ -224,19 +228,14 @@ fn QuickAdd() -> Element {
                     Err(message) => { error.set(message); feedback.set(String::new()); }
                 } }
             },
-            div { class: "shopping-form-field",
-                label { r#for: "shopping-name", "Item" }
-                input { id: "shopping-name", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
-                    oninput: move |event| { name.set(event.value()); error.set(String::new()); feedback.set(String::new()); }
-                }
+            TextField { style: FieldStyle::Shopping, id: "shopping-name", label: "Item", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
+                    oninput: move |event: FormEvent| { name.set(event.value()); error.set(String::new()); feedback.set(String::new()); }
             }
-            div { class: "shopping-form-field",
-                label { r#for: "shopping-quantity", "Quantity (optional)" }
-                input { id: "shopping-quantity", name: "quantity", value: "{quantity}", readonly: actions.disabled(), oninput: move |event| quantity.set(event.value()) }
+            TextField { style: FieldStyle::Shopping, id: "shopping-quantity", label: "Quantity (optional)", name: "quantity", value: "{quantity}", readonly: actions.disabled(), oninput: move |event: FormEvent| quantity.set(event.value())
             }
-            button { class: "primary-button", r#type: "submit", disabled: actions.disabled(), "Add item" }
-            if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", "{error}" } }
-            p { class: "form-feedback shopping-form-message", role: "status", "{feedback}" }
+            Button { style: ButtonStyle::Primary, submit: true, disabled: actions.disabled(), "Add item" }
+            if !error().is_empty() { Notice { kind: NoticeKind::Error, class: "shopping-form-message", "{error}" } }
+            Notice { kind: NoticeKind::Success, class: "shopping-form-message", "{feedback}" }
         }
     }
 }
@@ -274,7 +273,7 @@ fn ShoppingItemRow(item: ShoppingItem, mut editing: Signal<Option<i64>>) -> Elem
             } else {
                 ShoppingCheckbox { item: item.clone(), error }
                 div { class: "shopping-item-title",
-                    button { class: "shopping-item-action", r#type: "button", disabled: active_editor.is_some() || actions.disabled(),
+                    Button { style: ButtonStyle::Icon, class: "shopping-item-action", disabled: active_editor.is_some() || actions.disabled(),
                         aria_label: "Edit {item.name}", onclick: move |_| editing.set(Some(id)),
                         crate::Icon { kind: "pencil" }
                     }
@@ -283,12 +282,12 @@ fn ShoppingItemRow(item: ShoppingItem, mut editing: Signal<Option<i64>>) -> Elem
                         if let Some(quantity) = item.quantity { span { class: "row-note", "{quantity}" } }
                     }
                 }
-                button { class: "shopping-item-action", r#type: "button", aria_label: "Remove {item.name}",
+                Button { style: ButtonStyle::Icon, class: "shopping-item-action", aria_label: "Remove {item.name}",
                     disabled: actions.disabled(), onclick: remove,
                     crate::Icon { kind: "trash" }
                 }
             }
-            if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", "{error}" } }
+            if !error().is_empty() { Notice { kind: NoticeKind::Error, class: "shopping-form-message", "{error}" } }
         }
     }
 }
@@ -299,22 +298,15 @@ fn ShoppingCheckbox(item: ShoppingItem, mut error: Signal<String>) -> Element {
     let mut checkbox_revision = use_signal(|| 0);
     let id = item.id;
     rsx! {
-        label { class: "shopping-check",
-            for revision in [checkbox_revision()] {
-                input { key: "{revision}", r#type: "checkbox", checked: item.checked, disabled: actions.disabled(),
-                    aria_label: if item.checked { format!("Mark {} as still to get", item.name) } else { format!("Mark {} as picked up", item.name) },
-                    onchange: move |event| {
-                        let checked = event.checked();
-                        async move {
-                            error.set(String::new());
-                            if let Err(message) = actions.save(ShoppingChange::SetChecked { id, checked }).await {
-                                checkbox_revision += 1;
-                                error.set(message);
-                            } else if (actions.refresh_failed)() {
-                                checkbox_revision += 1;
-                            }
-                        }
-                    }
+        Checkbox { revision: checkbox_revision(), checked: item.checked, disabled: actions.disabled(),
+            aria_label: if item.checked { format!("Mark {} as still to get", item.name) } else { format!("Mark {} as picked up", item.name) },
+            on_change: move |checked| async move {
+                error.set(String::new());
+                if let Err(message) = actions.save(ShoppingChange::SetChecked { id, checked }).await {
+                    checkbox_revision += 1;
+                    error.set(message);
+                } else if (actions.refresh_failed)() {
+                    checkbox_revision += 1;
                 }
             }
         }
@@ -345,26 +337,20 @@ fn ShoppingEditForm(
                     }
                 }
             },
-            div { class: "shopping-form-field",
-                label { r#for: "edit-name-{id}", "Item" }
-                input { id: "edit-name-{id}", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
-                    oninput: move |event| {
+            TextField { style: FieldStyle::Shopping, id: "edit-name-{id}", label: "Item", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
+                    oninput: move |event: FormEvent| {
                         name.set(event.value()); error.set(String::new());
                     }
-                }
             }
-            div { class: "shopping-form-field",
-                label { r#for: "edit-quantity-{id}", "Quantity (optional)" }
-                input { id: "edit-quantity-{id}", name: "quantity", value: "{quantity}", readonly: actions.disabled(),
-                    oninput: move |event| { quantity.set(event.value()) }
-                }
+            TextField { style: FieldStyle::Shopping, id: "edit-quantity-{id}", label: "Quantity (optional)", name: "quantity", value: "{quantity}", readonly: actions.disabled(),
+                    oninput: move |event: FormEvent| { quantity.set(event.value()) }
             }
-            if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", {error()} } }
+            if !error().is_empty() { Notice { kind: NoticeKind::Error, class: "shopping-form-message", {error()} } }
             div { class: "shopping-edit-actions",
-                button { class: "primary-button", r#type: "submit", disabled: actions.disabled(), "Save" }
-                button { class: "secondary-button", r#type: "button", disabled: (actions.pending)(), onclick: move |_| editing.set(None), "Cancel" }
-                button { class: "shopping-item-action", r#type: "button", aria_label: "Remove {item.name}",
-                    disabled: actions.disabled(), onclick: move |event| on_remove.call(event),
+                Button { style: ButtonStyle::Primary, submit: true, disabled: actions.disabled(), "Save" }
+                Button { style: ButtonStyle::Secondary, disabled: (actions.pending)(), onclick: move |_| editing.set(None), "Cancel" }
+                Button { style: ButtonStyle::Icon, class: "shopping-item-action", aria_label: "Remove {item.name}",
+                    disabled: actions.disabled(), onclick: move |event: MouseEvent| on_remove.call(event),
                     crate::Icon { kind: "trash" }
                 }
             }
@@ -380,8 +366,8 @@ fn RemovedNotice() -> Element {
     rsx! {
         div { class: "shopping-removal-status surface-panel",
             if let Some(RemovedItem { id, name }) = removed() {
-                p { role: "status", "Removed {name}." }
-                button { class: "secondary-button", r#type: "button", aria_label: "Undo removal of {name}",
+                Notice { kind: NoticeKind::Status, "Removed {name}." }
+                Button { style: ButtonStyle::Secondary, aria_label: "Undo removal of {name}",
                     disabled: actions.disabled(),
                     onclick: move |_| async move {
                         error.set(None);
@@ -391,7 +377,7 @@ fn RemovedNotice() -> Element {
                         }
                     }, "Undo" }
                 if let Some((_, message)) = error().filter(|(failed_id, _)| *failed_id == id) {
-                    p { class: "form-error", role: "alert", "{message}" }
+                    Notice { kind: NoticeKind::Error, "{message}" }
                 }
             }
         }
