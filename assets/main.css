@@ -268,19 +268,19 @@ svg { display: block; flex-shrink: 0; }
     overflow-wrap: anywhere;
 }
 .interior-page h2 { color: var(--theme-ink); }
-:is(.surface-panel, .dashboard-card, .header-tile, .login-brand), .account-menu::before {
+:is(.surface-panel, .header-tile, .login-brand), .account-menu::before {
     border: 0;
     border-radius: 0;
     background: var(--panel-top-right);
 }
-:is(.surface-panel, .dashboard-card) {
+.surface-panel {
     min-width: 0;
     box-shadow: var(--panel-shadow);
 }
 .surface-panel:focus-visible { border-radius: 0; }
 .header-tile:hover, .recipe-card.surface-panel:is(:hover, :focus-visible) { background: var(--panel-hover); }
 @media (forced-colors: active) {
-    :is(.surface-panel, .dashboard-card, .header-tile, .login-brand), .account-menu::before, .header-tile:hover,
+    :is(.surface-panel, .header-tile, .login-brand), .account-menu::before, .header-tile:hover,
     .recipe-card.surface-panel:is(:hover, :focus-visible) { background: Canvas; }
 }
 .interior-page :is(input:not([type="checkbox"]), select, textarea) { border-color: var(--field-border); border-radius: 4px; }

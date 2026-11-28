@@ -1,3 +1,4 @@
+use crate::ui::Panel;
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{Heading, HeadingLevel};
 use crate::ui::{InputKind, TextField};
@@ -319,7 +320,7 @@ pub fn Users() -> Element {
                         if added() { p { class: "form-feedback", role: "status", "User added." } }
                         div { id: "users-workspace",
                             if adding() {
-                                section { class: "user-add-card add-task-panel surface-panel",
+                                Panel { class: "user-add-card add-task-panel",
                                     Heading { "Add user" }
                                     UserDetails { on_created: move |user: User| {
                                         let id = user.id;
@@ -340,7 +341,7 @@ pub fn Users() -> Element {
                                     }
                                 }
                             } else if let Some(user) = accounts.iter().find(|user| Some(user.id) == selected()) {
-                                section { key: "{user.id}", class: "user-account-card add-task-panel surface-panel", aria_labelledby: "user-account-title",
+                                Panel { key: "{user.id}", class: "user-account-card add-task-panel", aria_labelledby: "user-account-title",
                                     header { class: "users-card-heading",
                                         Heading { id: "user-account-title", "{user.first_name} {user.last_name}" }
                                         if user.is_admin { p { "Your admin account" } }

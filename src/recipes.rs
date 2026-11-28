@@ -1,4 +1,5 @@
 use crate::card_navigation::{replace_page, NavigationLink};
+use crate::ui::Panel;
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, TextField};
 use crate::ui::{Heading, HeadingLevel};
@@ -176,7 +177,7 @@ pub(super) fn Recipes() -> Element {
                     ul { class: "recipe-cards",
                         for card in cards {
                             li { key: "{card.id}",
-                                NavigationLink { class: "recipe-card surface-panel", to: AppView::RecipeDetail { id: card.id }, anchor: true, "{card.title}" }
+                                NavigationLink { class: "recipe-card", surface: true, to: AppView::RecipeDetail { id: card.id }, anchor: true, "{card.title}" }
                             }
                         }
                     }
@@ -325,7 +326,7 @@ fn RecipeMethod(
     });
     rsx! {
         div { class: "recipe-method",
-            section { class: "surface-panel",
+            Panel {
                 Heading { "Ingredients" }
                 if let Some((id, revision)) = shopping_target.filter(|_| contents.ingredients.iter().any(|section| !section.entries.is_empty())) {
                     shopping_picker::ShoppingPicker {
@@ -352,7 +353,7 @@ fn RecipeMethod(
                     }
                 }
             }
-            section { class: "surface-panel",
+            Panel {
                 Heading { "Steps" }
                 for (start, section) in step_numbers {
                     div { class: if section.heading.is_some() { "recipe-subsection" },

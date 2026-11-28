@@ -1,5 +1,6 @@
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{CardHeading, Heading, HeadingLevel};
+use crate::ui::{Panel, PanelStyle};
 use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -186,7 +187,7 @@ fn calendar_context() -> Result<
 #[component]
 pub fn CalendarNoAccess() -> Element {
     rsx! {
-        section { class: "dashboard-card calendar-no-access", aria_labelledby: "calendar-title",
+        Panel { style: PanelStyle::Dashboard, class: "calendar-no-access", aria_labelledby: "calendar-title",
             CardHeading {
                 icon: "calendar", title: "Shared Calendar", id: "calendar-title", count: String::new(),
             }
@@ -698,7 +699,7 @@ fn CalendarConnection(provider: Provider, revision: u64) -> Element {
     let status = status.read();
     let name = provider.label();
     rsx! {
-        section { class: "add-task-panel calendar-settings surface-panel",
+        Panel { class: "add-task-panel calendar-settings",
             Heading { "{name}" }
             match status.as_ref() {
                 Some(Ok(ConnectionStatus::Connected { selected, shared, choices })) => {

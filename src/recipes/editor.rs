@@ -2,6 +2,7 @@ use super::{
     create_recipe, get_recipe, update_recipe, Ingredient, RecipeContents, SaveRecipe, Section, Step,
 };
 use crate::card_navigation::{replace_page, NavigationLink};
+use crate::ui::Panel;
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, TextArea, TextField};
 use crate::ui::{Heading, HeadingLevel};
@@ -341,7 +342,7 @@ fn EditItems(mut items: Signal<Ordered<EditorItem>>, ingredients: bool) -> Eleme
     let draft = items.read();
     let (heading, item_name) = item_labels(ingredients);
     rsx! {
-        section { class: "recipe-editor-section surface-panel",
+        Panel { class: "recipe-editor-section",
             Heading { "{heading}" }
             for (index, &(key, ref item)) in draft.items.iter().enumerate() {
                 match item {

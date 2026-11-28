@@ -1,4 +1,5 @@
 use super::AppView;
+use crate::ui::Panel;
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{CardHeading, CountBadge, Heading, HeadingLevel};
 use crate::ui::{Checkbox, FieldStyle, InputKind, TextArea, TextField};
@@ -351,7 +352,7 @@ pub(super) fn Todos() -> Element {
 fn TaskGroup(group: Group, tasks: Vec<Task>, members: Vec<Member>) -> Element {
     let guest = crate::auth::use_is_guest();
     rsx! {
-        section { class: "task-group surface-panel", aria_label: group.title(),
+        Panel { class: "task-group", aria_label: group.title(),
             div { class: "task-group-heading",
                 Heading { class: if group == Group::Overdue { "overdue" } else { "" }, "{group.title()}" }
                 CountBadge { "{tasks.len()}" }
@@ -802,7 +803,7 @@ fn AddTaskForm(today: String, members: Vec<Member>) -> Element {
     let mut feedback = use_signal(String::new);
     let selected_assignee = assignee().map(|id| id.to_string()).unwrap_or_default();
     rsx! {
-        section { class: "add-task-panel surface-panel", aria_labelledby: "add-task-heading", tabindex: "0",
+        Panel { class: "add-task-panel", aria_labelledby: "add-task-heading", tabindex: "0",
             Heading { id: "add-task-heading", "Add a task" }
             form { onsubmit: move |event| {
                 event.prevent_default();

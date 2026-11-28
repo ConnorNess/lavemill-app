@@ -1,4 +1,4 @@
-use crate::ui::Button;
+use crate::ui::{Button, Panel, PanelStyle};
 use crate::{
     auth::{Session, Viewer},
     theme::{use_header_theme_preview, use_theme_preview, PreviewSource},
@@ -211,11 +211,10 @@ pub(crate) fn HomeCard(
 ) -> Element {
     let preview = use_theme_preview(&to);
     rsx! {
-        section {
-            class: if scrollable { "dashboard-card dashboard-list-card" } else { "dashboard-card" },
-            tabindex: scrollable.then_some("0"),
+        Panel {
+            style: if scrollable { PanelStyle::ScrollableDashboard } else { PanelStyle::Dashboard },
             aria_labelledby: heading,
-            onpointerenter: move |event| {
+            onpointerenter: move |event: PointerEvent| {
                 if event.pointer_type() != "touch" {
                     preview();
                 }
@@ -307,6 +306,7 @@ pub(crate) fn NavigationLink(
     aria_label: Option<&'static str>,
     title: Option<&'static str>,
     #[props(default)] anchor: bool,
+    #[props(default)] surface: bool,
     children: Element,
 ) -> Element {
     let navigator = use_navigation();
@@ -314,9 +314,10 @@ pub(crate) fn NavigationLink(
     let destination = to.clone();
     let panel = to.panel();
     let anchor_path = anchor.then_some(panel);
+    let surface_class = if surface { "surface-panel" } else { "" };
     rsx! {
         Button {
-            class: "app-navigation-control {class.unwrap_or_default()}",
+            class: "app-navigation-control {surface_class} {class.unwrap_or_default()}",
             aria_label: aria_label.map(str::to_owned),
             title: title.map(str::to_owned),
             navigation_anchor: anchor_path,

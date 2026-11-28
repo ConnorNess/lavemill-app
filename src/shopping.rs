@@ -1,5 +1,6 @@
 use super::AppView;
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
+use crate::ui::Panel;
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{CardHeading, CountBadge, Heading, HeadingLevel};
 use crate::ui::{Checkbox, FieldStyle, TextField};
@@ -182,7 +183,7 @@ fn ShoppingGroup(checked: bool, items: Vec<ShoppingItem>, editing: Signal<Option
     let guest = crate::auth::use_is_guest();
     let title = if checked { "Picked up" } else { "To get" };
     rsx! {
-        section { class: "shopping-group surface-panel", aria_label: title,
+        Panel { class: "shopping-group", aria_label: "{title}",
             div { class: "shopping-group-heading",
                 Heading { "{title}" }
                 CountBadge { "{items.len()}" }

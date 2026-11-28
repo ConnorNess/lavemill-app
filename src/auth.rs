@@ -1,3 +1,4 @@
+use crate::ui::Panel;
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, InputKind, TextField};
 use crate::ui::{Heading, HeadingLevel};
@@ -160,7 +161,7 @@ pub fn Login() -> Element {
                 crate::Icon { kind: "home" }
                 span { "lavemill" }
             }
-            section { class: "add-task-panel surface-panel", aria_labelledby: "sign-in-heading",
+            Panel { class: "add-task-panel", aria_labelledby: "sign-in-heading",
                 Heading { level: HeadingLevel::Page, id: "sign-in-heading", "Sign in" }
                 form { method: "post", onsubmit: move |event| {
                     event.prevent_default();
