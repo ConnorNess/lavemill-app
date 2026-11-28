@@ -783,25 +783,11 @@ fn CalendarSharing(
                     event.prevent_default();
                     commands.submit.call((provider, "select", vec![("calendar_id", crate::auth::form_field(&event, "calendar_id"))]));
                 },
-                    label { r#for: "selected-calendar-{key}", "Calendar" }
-                    select {
-                        id: "selected-calendar-{key}",
-                        name: "calendar_id",
-                        required: true,
-                        option {
-                            value: "",
-                            disabled: true,
-                            selected: !selected_is_available,
-                            "Choose a calendar"
-                        }
-                        for calendar in calendars {
-                            option {
-                                key: "{calendar.id}",
-                                value: "{calendar.id}",
-                                selected: Some(&calendar.id) == selected.as_ref(),
-                                "{calendar.name}"
-                            }
-                        }
+                    crate::ui::NativeSelectField {
+                        id: "selected-calendar-{key}", label: "Calendar", name: "calendar_id",
+                        value: selected.clone().filter(|_| selected_is_available),
+                        options: calendars.into_iter().map(|calendar| (calendar.id, calendar.name)).collect(),
+                        placeholder: "Choose a calendar", required: true,
                     }
                     button { class: "primary-button", r#type: "submit", disabled: (commands.pending)(), "Save calendar selection" }
                 }

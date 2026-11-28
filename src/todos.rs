@@ -761,7 +761,7 @@ fn MemberSelect(
         )
         .collect();
     rsx! {
-        crate::select_field::SelectField { id, label, value, options, disabled,
+        crate::ui::SelectField { id, label, value, options, disabled,
             on_change: move |value: String| on_change.call(value.parse().ok()),
         }
     }
@@ -781,7 +781,7 @@ fn RepeatSelect(
         .map(|repeat| (repeat.value().to_owned(), repeat.label().to_owned()))
         .collect();
     rsx! {
-        crate::select_field::SelectField { id, label: "Repeat", value: value.value(), disabled, options,
+        crate::ui::SelectField { id, label: "Repeat", value: value.value(), disabled, options,
             on_change: move |value: String| on_change.call(Repeat::from_frequency(&value)),
         }
     }

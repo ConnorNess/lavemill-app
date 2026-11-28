@@ -110,3 +110,24 @@ pub(crate) fn SelectField(
         }
     }
 }
+
+#[component]
+pub(crate) fn NativeSelectField(
+    id: String,
+    label: String,
+    name: &'static str,
+    value: Option<String>,
+    options: Vec<(String, String)>,
+    placeholder: &'static str,
+    #[props(default)] required: bool,
+) -> Element {
+    rsx! {
+        label { r#for: id.clone(), "{label}" }
+        select { id, class: "text-control native-select", name, required,
+            option { value: "", disabled: true, selected: value.is_none(), "{placeholder}" }
+            for (key, label) in options {
+                option { key: "{key}", selected: value.as_ref() == Some(&key), value: key, "{label}" }
+            }
+        }
+    }
+}

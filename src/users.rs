@@ -284,7 +284,7 @@ pub fn Users() -> Element {
                         div { class: "users-toolbar",
                             div { class: "user-selector",
                                 label { r#for: "users-account", "User" }
-                                crate::select_field::SelectField {
+                                crate::ui::SelectField {
                                     id: "users-account",
                                     label: "User",
                                     placeholder: "Choose a user",
@@ -454,7 +454,7 @@ fn PlexProfileForm(
             }
         },
             label { r#for: "plex-profile-{id}", "Plex profile" }
-            crate::select_field::SelectField { id: format!("plex-profile-{id}"), label: "Plex profile", value, options,
+            crate::ui::SelectField { id: format!("plex-profile-{id}"), label: "Plex profile", value, options,
                 disabled: submission.disabled() || (choices.is_empty() && saved().is_none()),
                 on_change: move |value: String| selected.set(value.parse().ok()),
             }
