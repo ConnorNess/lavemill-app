@@ -1,6 +1,7 @@
 use super::{
     add_recipe_ingredients, AddRecipeIngredients, Ingredient, IngredientPosition, Section,
 };
+use crate::ui::{Button, ButtonStyle};
 use crate::ui::{Checkbox, CheckboxStyle};
 use crate::{card_navigation::NavigationLink, AppView};
 use dioxus::prelude::*;
@@ -30,9 +31,8 @@ pub(super) fn ShoppingPicker(
     let sections_for_open = sections.clone();
 
     rsx! {
-        button {
-            r#type: "button",
-            class: "recipe-action recipe-control secondary-button",
+        Button {
+            style: ButtonStyle::Secondary, class: "recipe-action recipe-control",
             onclick: move |_| {
                 if pending() {
                     return;
@@ -125,16 +125,14 @@ pub(super) fn ShoppingPicker(
                         p { class: "form-error", role: "alert", "{error}" }
                     }
                     div { class: "recipe-shopping-actions",
-                        button {
-                            r#type: "button",
-                            class: "recipe-control secondary-button",
+                        Button {
+                            style: ButtonStyle::Secondary, class: "recipe-control",
                             onclick: move |_| { let _ = document::eval(CLOSE_PICKER); },
                             "Cancel"
                         }
                         if stale() {
-                            button {
-                                r#type: "button",
-                                class: "recipe-control primary-button",
+                            Button {
+                                style: ButtonStyle::Primary, class: "recipe-control",
                                 onclick: move |_| {
                                     let _ = document::eval(CLOSE_PICKER);
                                     on_reload.call(());
@@ -142,9 +140,9 @@ pub(super) fn ShoppingPicker(
                                 "Reload recipe"
                             }
                         } else {
-                            button {
-                                r#type: "submit",
-                                class: "recipe-control primary-button",
+                            Button {
+                                submit: true,
+                                style: ButtonStyle::Primary, class: "recipe-control",
                                 disabled: selection.read().is_empty(),
                                 if pending() { "Adding…" } else { "Add selected ingredients" }
                             }

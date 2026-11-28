@@ -1,3 +1,4 @@
+use crate::ui::Button;
 use dioxus::prelude::*;
 #[cfg(feature = "server")]
 mod accounts;
@@ -164,9 +165,8 @@ fn HouseholdLayout() -> Element {
         AppView::Users {} => rsx! { Users {} },
     };
     rsx! {
-        button {
+        Button {
             class: "skip-link app-navigation-control",
-            r#type: "button",
             onclick: move |_| {
                 let _ = document::eval("document.getElementById('main')?.focus();");
             },
@@ -183,13 +183,13 @@ fn HouseholdLayout() -> Element {
                         }
                     },
                     if is_admin {
-                        button { class: "account-disclosure", r#type: "button",
+                        Button { class: "account-disclosure",
                             aria_label: "Account options", aria_expanded: account_open(),
                             onclick: move |_| account_open.toggle(),
                         }
                         card_navigation::UsersLink {}
                     } else {
-                        button { class: "account-icon", r#type: "button",
+                        Button { class: "account-icon",
                             aria_label: "Account options", aria_expanded: account_open(),
                             onclick: move |_| account_open.toggle(),
                             Icon { kind: "users" }
@@ -209,7 +209,7 @@ fn HouseholdLayout() -> Element {
                             signing_out.set(false);
                         });
                     },
-                        button { r#type: "submit", disabled: signing_out(), "Sign out" }
+                        Button { submit: true, disabled: signing_out(), "Sign out" }
                     }
                 }
             }

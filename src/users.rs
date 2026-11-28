@@ -1,3 +1,4 @@
+use crate::ui::{Button, ButtonStyle};
 use crate::ui::{InputKind, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -302,8 +303,8 @@ pub fn Users() -> Element {
                                     },
                                 }
                             }
-                            button {
-                                id: "users-add-action", class: "primary-button", r#type: "button",
+                            Button {
+                                id: "users-add-action", style: ButtonStyle::Primary,
                                 aria_expanded: adding(), aria_controls: "users-workspace", disabled: pending() || adding(),
                                 onclick: move |_| {
                                     if !*pending.peek() {
@@ -327,7 +328,7 @@ pub fn Users() -> Element {
                                         added.set(true);
                                         focus_after_add.set(Some("users-account"));
                                     } }
-                                    button { class: "secondary-button users-cancel-add", r#type: "button", disabled: pending(),
+                                    Button { style: ButtonStyle::Secondary, class: "users-cancel-add", disabled: pending(),
                                         onclick: move |_| {
                                             if !*pending.peek() {
                                                 adding.set(false);
@@ -461,7 +462,7 @@ fn PlexProfileForm(
             if let Some(hint) = hint {
                 p { "{hint}" }
             }
-            button { class: "undo-button", r#type: "submit", disabled: submission.disabled() || !can_save, "Save Plex profile" }
+            Button { style: ButtonStyle::Quiet, submit: true, disabled: submission.disabled() || !can_save, "Save Plex profile" }
             FormNotice { notice: (submission.notice)() }
         }
     }
@@ -494,7 +495,7 @@ fn SteamProfileForm(id: i64, initial: Option<String>) -> Element {
                 description: "Link at the member’s request to share their visible playing activity with the household. Clear the field and save to unlink.", disabled: submission.disabled(),
                 oninput: move |event: FormEvent| input.set(event.value()),
             }
-            button { class: "undo-button", r#type: "submit",
+            Button { style: ButtonStyle::Quiet, submit: true,
                 disabled: submission.disabled() || input().trim() == saved(), "Save Steam profile"
             }
             FormNotice { notice: (submission.notice)() }
@@ -569,7 +570,7 @@ fn UserDetails(#[props(default)] user: Option<User>, on_created: EventHandler<Us
             if id.is_none() {
                 PasswordField { id: "new-user-password".to_owned(), label: "Password", password, readonly: (submission.pending)() }
             }
-            button { class: "primary-button", r#type: "submit", disabled: submission.disabled(),
+            Button { style: ButtonStyle::Primary, submit: true, disabled: submission.disabled(),
                 if id.is_some() { "Save details" } else { "Add user" }
             }
             FormNotice { notice: (submission.notice)() }
@@ -601,7 +602,7 @@ fn PasswordReset(id: i64, is_admin: bool) -> Element {
                 }
             },
             PasswordField { id: format!("reset-password-{id}"), label: "New password", password, readonly: (submission.pending)() }
-            button { class: "undo-button", r#type: "submit", disabled: submission.disabled(), "Reset password" }
+            Button { style: ButtonStyle::Quiet, submit: true, disabled: submission.disabled(), "Reset password" }
             FormNotice { notice: (submission.notice)() }
         }
     }

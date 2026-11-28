@@ -1,4 +1,5 @@
 use crate::card_navigation::{replace_page, NavigationLink};
+use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, TextField};
 use crate::AppView;
 use dioxus::prelude::*;
@@ -237,9 +238,8 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
     let matches_title = *confirmation.read() == title;
 
     rsx! {
-        button {
-            r#type: "button",
-            class: "recipe-action recipe-control secondary-button",
+        Button {
+            style: ButtonStyle::Secondary, class: "recipe-action recipe-control",
             onclick: move |_| {
                 confirmation.set(String::new());
                 if !stale() {
@@ -294,13 +294,13 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                         p { class: "form-error", role: "alert", "{error}" }
                     }
                     div { class: "recipe-detail-actions recipe-delete-actions",
-                        button {
-                            r#type: "button", class: "recipe-control secondary-button",
+                        Button {
+                            style: ButtonStyle::Secondary, class: "recipe-control",
                             onclick: move |_| { let _ = document::eval(r#"document.getElementById("recipe-delete-dialog").close();"#); },
                             "Cancel"
                         }
                         if matches_title && !stale() {
-                            button { r#type: "submit", class: "recipe-control primary-button",
+                            Button { submit: true, style: ButtonStyle::Destructive, class: "recipe-control",
                                 if pending() { "Deleting…" } else { "Delete recipe" }
                             }
                         }

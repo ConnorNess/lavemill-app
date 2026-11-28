@@ -2,6 +2,7 @@ use super::{
     create_recipe, get_recipe, update_recipe, Ingredient, RecipeContents, SaveRecipe, Section, Step,
 };
 use crate::card_navigation::{replace_page, NavigationLink};
+use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, TextArea, TextField};
 use crate::AppView;
 use dioxus::prelude::*;
@@ -299,9 +300,8 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
                 if !error().is_empty() { p { class: "form-error", role: "alert", {error()} } }
                 if conflict() {
                     if let Some(target) = target {
-                        button {
-                            r#type: "button",
-                            class: "secondary-button",
+                        Button {
+                            style: ButtonStyle::Secondary,
                             aria_expanded: preview_open(),
                             onclick: move |_| preview_open.toggle(),
                             if preview_open() { "Hide latest recipe" } else { "View latest recipe" }
@@ -311,7 +311,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
                         }
                     }
                 }
-                button { class: "recipe-control primary-button", r#type: "submit", "Save recipe" }
+                Button { style: ButtonStyle::Primary, class: "recipe-control", submit: true, "Save recipe" }
             }
         }
     }
@@ -373,11 +373,11 @@ fn EditItems(mut items: Signal<Ordered<EditorItem>>, ingredients: bool) -> Eleme
                 }
             }
             div { class: "recipe-editor-actions",
-                button { class: "recipe-control secondary-button", r#type: "button",
+                Button { style: ButtonStyle::Secondary, class: "recipe-control",
                     onclick: move |_| items.write().push(EditorItem::Entry(EntryFields::default())),
                     "Add {item_name}"
                 }
-                button { class: "recipe-control secondary-button", r#type: "button",
+                Button { style: ButtonStyle::Secondary, class: "recipe-control",
                     onclick: move |_| items.write().push(EditorItem::Subsection(SectionFields::blank())),
                     "Add subsection"
                 }
@@ -458,7 +458,7 @@ fn EditSubsection(
                     },
                 }
             }
-            button { class: "recipe-control secondary-button", r#type: "button",
+            Button { style: ButtonStyle::Secondary, class: "recipe-control",
                 onclick: move |_| {
                     if let Some(section) = subsection_mut(&mut items.write(), section_key) {
                         section.entries.push(EntryFields::default());
@@ -514,11 +514,11 @@ fn OrderButtons(
     let remove = format!("Remove {label}");
     rsx! {
         div { class: "recipe-order-buttons",
-            button { class: "recipe-control recipe-move-up", r#type: "button", aria_label: up.clone(), title: up, disabled: index == 0,
+            Button { style: ButtonStyle::Icon, class: "recipe-control recipe-move-up", aria_label: up.clone(), title: up, disabled: index == 0,
                 onclick: move |_| change.call(OrderAction::Up), crate::Icon { kind: "chevron-down" } }
-            button { class: "recipe-control", r#type: "button", aria_label: down.clone(), title: down, disabled: index + 1 == count,
+            Button { style: ButtonStyle::Icon, class: "recipe-control", aria_label: down.clone(), title: down, disabled: index + 1 == count,
                 onclick: move |_| change.call(OrderAction::Down), crate::Icon { kind: "chevron-down" } }
-            button { class: "recipe-control", r#type: "button", aria_label: remove.clone(), title: remove,
+            Button { style: ButtonStyle::Icon, class: "recipe-control", aria_label: remove.clone(), title: remove,
                 onclick: move |_| change.call(OrderAction::Remove), crate::Icon { kind: "trash" } }
         }
     }

@@ -1,5 +1,6 @@
 use super::{AppView, CardHeading};
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
+use crate::ui::{Button, ButtonStyle};
 use crate::ui::{Checkbox, FieldStyle, TextField};
 use dioxus::prelude::*;
 
@@ -150,7 +151,7 @@ pub(super) fn Shopping() -> Element {
                     if items.is_some() { "Your change was saved, but the list could not refresh." }
                     else { "Could not load the shopping list." }
                 }
-                button { class: "secondary-button", disabled: (actions.pending)(),
+                Button { style: ButtonStyle::Secondary, disabled: (actions.pending)(),
                     onclick: move |_| async move {
                         let mut actions = actions;
                         actions.pending.set(true);
@@ -230,7 +231,7 @@ fn QuickAdd() -> Element {
             }
             TextField { style: FieldStyle::Shopping, id: "shopping-quantity", label: "Quantity (optional)", name: "quantity", value: "{quantity}", readonly: actions.disabled(), oninput: move |event: FormEvent| quantity.set(event.value())
             }
-            button { class: "primary-button", r#type: "submit", disabled: actions.disabled(), "Add item" }
+            Button { style: ButtonStyle::Primary, submit: true, disabled: actions.disabled(), "Add item" }
             if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", "{error}" } }
             p { class: "form-feedback shopping-form-message", role: "status", "{feedback}" }
         }
@@ -270,7 +271,7 @@ fn ShoppingItemRow(item: ShoppingItem, mut editing: Signal<Option<i64>>) -> Elem
             } else {
                 ShoppingCheckbox { item: item.clone(), error }
                 div { class: "shopping-item-title",
-                    button { class: "shopping-item-action", r#type: "button", disabled: active_editor.is_some() || actions.disabled(),
+                    Button { style: ButtonStyle::Icon, class: "shopping-item-action", disabled: active_editor.is_some() || actions.disabled(),
                         aria_label: "Edit {item.name}", onclick: move |_| editing.set(Some(id)),
                         crate::Icon { kind: "pencil" }
                     }
@@ -279,7 +280,7 @@ fn ShoppingItemRow(item: ShoppingItem, mut editing: Signal<Option<i64>>) -> Elem
                         if let Some(quantity) = item.quantity { span { class: "row-note", "{quantity}" } }
                     }
                 }
-                button { class: "shopping-item-action", r#type: "button", aria_label: "Remove {item.name}",
+                Button { style: ButtonStyle::Icon, class: "shopping-item-action", aria_label: "Remove {item.name}",
                     disabled: actions.disabled(), onclick: remove,
                     crate::Icon { kind: "trash" }
                 }
@@ -344,10 +345,10 @@ fn ShoppingEditForm(
             }
             if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", {error()} } }
             div { class: "shopping-edit-actions",
-                button { class: "primary-button", r#type: "submit", disabled: actions.disabled(), "Save" }
-                button { class: "secondary-button", r#type: "button", disabled: (actions.pending)(), onclick: move |_| editing.set(None), "Cancel" }
-                button { class: "shopping-item-action", r#type: "button", aria_label: "Remove {item.name}",
-                    disabled: actions.disabled(), onclick: move |event| on_remove.call(event),
+                Button { style: ButtonStyle::Primary, submit: true, disabled: actions.disabled(), "Save" }
+                Button { style: ButtonStyle::Secondary, disabled: (actions.pending)(), onclick: move |_| editing.set(None), "Cancel" }
+                Button { style: ButtonStyle::Icon, class: "shopping-item-action", aria_label: "Remove {item.name}",
+                    disabled: actions.disabled(), onclick: move |event: MouseEvent| on_remove.call(event),
                     crate::Icon { kind: "trash" }
                 }
             }
@@ -364,7 +365,7 @@ fn RemovedNotice() -> Element {
         div { class: "shopping-removal-status surface-panel",
             if let Some(RemovedItem { id, name }) = removed() {
                 p { role: "status", "Removed {name}." }
-                button { class: "secondary-button", r#type: "button", aria_label: "Undo removal of {name}",
+                Button { style: ButtonStyle::Secondary, aria_label: "Undo removal of {name}",
                     disabled: actions.disabled(),
                     onclick: move |_| async move {
                         error.set(None);

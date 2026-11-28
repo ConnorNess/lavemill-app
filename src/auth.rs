@@ -1,3 +1,4 @@
+use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, InputKind, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -171,13 +172,13 @@ pub fn Login() -> Element {
                     if let Some(message) = message {
                         p { class: "form-error", role: "alert", "{message}" }
                     }
-                    button { class: "primary-button", r#type: "submit", disabled: pending(), "Sign in" }
+                    Button { style: ButtonStyle::Primary, submit: true, disabled: pending(), "Sign in" }
                 }
                 form { class: "guest-signin", method: "post", onsubmit: move |event| {
                     event.prevent_default();
                     sign_in.call((true, String::new(), String::new()));
                 },
-                    button { class: "secondary-button", r#type: "submit", disabled: pending(), "Continue as guest" }
+                    Button { style: ButtonStyle::Secondary, submit: true, disabled: pending(), "Continue as guest" }
                 }
             }
         }

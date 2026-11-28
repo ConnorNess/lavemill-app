@@ -1,3 +1,4 @@
+use crate::ui::Button;
 use crate::{
     auth::{Session, Viewer},
     theme::{use_header_theme_preview, use_theme_preview, PreviewSource},
@@ -314,12 +315,11 @@ pub(crate) fn NavigationLink(
     let panel = to.panel();
     let anchor_path = anchor.then_some(panel);
     rsx! {
-        button {
-            r#type: "button",
+        Button {
             class: "app-navigation-control {class.unwrap_or_default()}",
-            aria_label,
-            title,
-            "data-navigation-anchor": anchor_path,
+            aria_label: aria_label.map(str::to_owned),
+            title: title.map(str::to_owned),
+            navigation_anchor: anchor_path,
             onclick: move |_| {
                 if !current {
                     let destination = destination.clone();

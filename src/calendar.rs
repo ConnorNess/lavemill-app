@@ -1,3 +1,4 @@
+use crate::ui::{Button, ButtonStyle};
 use crate::{AppView, CardHeading};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -329,9 +330,8 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
             document::Title { "Lavemill - Calendar" }
             div { class: "calendar-heading",
                 h1 { "Calendar" }
-                button {
-                    class: "secondary-button",
-                    r#type: "button",
+                Button {
+                    style: ButtonStyle::Secondary,
                     aria_expanded: manage_open(),
                     aria_controls: "calendar-connections",
                     onclick: move |_| manage_open.toggle(),
@@ -493,11 +493,9 @@ fn MonthGrid(
                     }
                 }
                 for day in &days {
-                    button {
+                    Button {
                         key: "{day.date}",
-                        class: "calendar-month-day",
-                        class: if day.outside_month { "calendar-outside-month" },
-                        r#type: "button",
+                        class: if day.outside_month { "calendar-month-day calendar-outside-month" } else { "calendar-month-day" },
                         aria_current: if day.date == today { "date" } else { "false" },
                         aria_pressed: day.date == selected,
                         aria_controls: "calendar-day-events",
@@ -715,7 +713,7 @@ fn CalendarConnection(provider: Provider, revision: u64) -> Element {
                             event.prevent_default();
                             commands.submit.call((provider, "disconnect", Vec::new()));
                         },
-                            button { class: "undo-button", r#type: "submit", disabled: (commands.pending)(), "Disconnect {name}" }
+                            Button { style: ButtonStyle::Quiet, submit: true, disabled: (commands.pending)(), "Disconnect {name}" }
                         }
                     }
                 }
@@ -789,7 +787,7 @@ fn CalendarSharing(
                         options: calendars.into_iter().map(|calendar| (calendar.id, calendar.name)).collect(),
                         placeholder: "Choose a calendar", required: true,
                     }
-                    button { class: "primary-button", r#type: "submit", disabled: (commands.pending)(), "Save calendar selection" }
+                    Button { style: ButtonStyle::Primary, submit: true, disabled: (commands.pending)(), "Save calendar selection" }
                 }
             }
         }
@@ -804,9 +802,9 @@ fn CalendarSharing(
                 input { r#type: "hidden", name: "calendar_id", value: "{id}" }
                 if shared {
                     p { "This calendar is shared with your household." }
-                    button {
-                        class: "undo-button",
-                        r#type: "submit",
+                    Button {
+                        style: ButtonStyle::Quiet,
+                        submit: true,
                         name: "shared",
                         value: "false",
                         disabled: (commands.pending)(),
@@ -816,9 +814,9 @@ fn CalendarSharing(
                     p {
                         "Share this calendar to show event titles and times to signed-in household members. Events marked private appear as Busy."
                     }
-                    button {
-                        class: "primary-button",
-                        r#type: "submit",
+                    Button {
+                        style: ButtonStyle::Primary,
+                        submit: true,
                         name: "shared",
                         value: "true",
                         disabled: (commands.pending)(),
@@ -840,7 +838,7 @@ fn ConnectButton(provider: Provider, reconnect: bool) -> Element {
             event.prevent_default();
             commands.submit.call((provider, "connect", Vec::new()));
         },
-            button { class: "primary-button", r#type: "submit", disabled: (commands.pending)(), "{action} {name}" }
+            Button { style: ButtonStyle::Primary, submit: true, disabled: (commands.pending)(), "{action} {name}" }
         }
     }
 }

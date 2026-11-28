@@ -1,4 +1,5 @@
 use super::{AppView, CardHeading};
+use crate::ui::{Button, ButtonStyle};
 use crate::ui::{Checkbox, FieldStyle, InputKind, TextArea, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -546,7 +547,7 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                         div { class: "repeat-delete-confirmation", role: "group", aria_label: "Confirm repeat deletion",
                             p { "Delete the repeat for “{task.title}”? This removes its open tasks and stops future occurrences." }
                             div { class: "repeat-actions",
-                                button { class: "secondary-button", r#type: "button", disabled: pending(),
+                                Button { style: ButtonStyle::Secondary, disabled: pending(),
                                     onmounted: focus_task_control,
                                     onclick: move |_| {
                                         error.set(String::new());
@@ -555,14 +556,14 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                                     },
                                     "Cancel"
                                 }
-                                button { class: "secondary-button repeat-delete-button", r#type: "button", disabled: pending(),
+                                Button { style: ButtonStyle::Secondary, class: "repeat-delete-button", disabled: pending(),
                                     onclick: move |_| submit.call(Change::DeleteRepeat { id }), "Delete repeat"
                                 }
                             }
                         }
                     } else {
                         div { class: "repeat-actions",
-                            button { class: "secondary-button", r#type: "button", disabled: pending(),
+                            Button { style: ButtonStyle::Secondary, disabled: pending(),
                                 aria_label: "Edit repeat for {task.title}",
                                 onclick: move |_| {
                                     error.set(String::new());
@@ -570,9 +571,9 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                                 },
                                 "Edit repeat"
                             }
-                            button { class: "secondary-button repeat-delete-button", r#type: "button", disabled: pending(),
+                            Button { style: ButtonStyle::Secondary, class: "repeat-delete-button", disabled: pending(),
                                 aria_label: "Delete repeat for {task.title}",
-                                onmounted: move |event| async move {
+                                onmounted: move |event: MountedEvent| async move {
                                     if restore_delete_focus() {
                                         restore_delete_focus.set(false);
                                         focus_task_control(event).await;
@@ -592,7 +593,7 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
             if !open {
                 span { class: "completed-assignee", {task.assignee.as_deref().unwrap_or("Unassigned")} }
                 if task.can_reopen {
-                    button { class: "undo-button", r#type: "button", disabled: pending(), aria_label: "Undo completion of {task.title}",
+                    Button { style: ButtonStyle::Quiet, disabled: pending(), aria_label: "Undo completion of {task.title}",
                         onclick: move |_| submit.call(Change::Reopen { id }), "Undo" }
                 }
             } else if task.recurrence.is_some() {
@@ -648,9 +649,9 @@ fn EditRepeatForm(
             MemberSelect { id: format!("repeat-assignee-{id}"), label: "Usual assignee",
                 value: selected_assignee, members, disabled: pending, on_change: move |value| assignee.set(value) }
             div { class: "repeat-actions",
-                button { class: "primary-button", r#type: "submit", disabled: pending, "Save repeat" }
-                button { class: "secondary-button", r#type: "button", disabled: pending,
-                    onclick: move |event| on_cancel.call(event), "Cancel" }
+                Button { style: ButtonStyle::Primary, submit: true, disabled: pending, "Save repeat" }
+                Button { style: ButtonStyle::Secondary, disabled: pending,
+                    onclick: move |event: MouseEvent| on_cancel.call(event), "Cancel" }
             }
         }
     }
@@ -664,7 +665,7 @@ fn TaskPencil(
     on_edit: EventHandler<MouseEvent>,
 ) -> Element {
     rsx! {
-        button { class: "task-icon-button", r#type: "button", aria_label: "{label}", disabled,
+        Button { style: ButtonStyle::Icon, class: "task-icon-button", aria_label: "{label}", disabled,
             onclick: on_edit,
             onmounted: move |event: MountedEvent| async move {
                 if restore_focus {
@@ -733,10 +734,10 @@ fn TaskInlineEditor(
                 }
             }
             div { class: "task-edit-actions",
-                button { class: "task-icon-button task-save-edit", r#type: "submit", aria_label: save_label, disabled: pending,
+                Button { style: ButtonStyle::Icon, class: "task-icon-button task-save-edit", submit: true, aria_label: "{save_label}", disabled: pending,
                     crate::Icon { kind: "check" }
                 }
-                button { class: "task-icon-button", r#type: "button", aria_label: cancel_label, disabled: pending,
+                Button { style: ButtonStyle::Icon, class: "task-icon-button", aria_label: "{cancel_label}", disabled: pending,
                     onclick: move |_| on_cancel.call(()), crate::Icon { kind: "close" }
                 }
             }
@@ -835,7 +836,7 @@ fn AddTaskForm(today: String, members: Vec<Member>) -> Element {
                 MemberSelect { id: "new-task-assignee", label: "Assigned to", value: selected_assignee, members,
                     disabled: pending(), on_change: move |value| assignee.set(value) }
                 if !error().is_empty() { p { class: "form-error", role: "alert", "{error}" } }
-                button { class: "primary-button", r#type: "submit", disabled: pending(), "Add task" }
+                Button { style: ButtonStyle::Primary, submit: true, disabled: pending(), "Add task" }
                 p { class: "form-feedback", role: "status", "{feedback}" }
             }
         }

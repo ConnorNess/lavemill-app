@@ -806,7 +806,6 @@ body:has(.todos-page) { min-height: 0; }
     background: var(--theme-active);
     clip-path: polygon(0 0, calc(100% - var(--panel-corner)) 0, 100% var(--panel-corner), 100% 100%, 0 100%);
 }
-.task-icon-button svg { width: 19px; height: 19px; }
 .todos-page .task-icon-button:focus-visible { outline-color: currentColor; outline-offset: -5px; }
 .todos-page .task-icon-button:disabled { opacity: 0.55; cursor: default; }
 .todos-page .task-save-edit, .todos-page .task-icon-button:hover:not(:disabled) {
@@ -817,13 +816,15 @@ body:has(.todos-page) { min-height: 0; }
 .checkbox input { width: 20px; height: 20px; margin: 0; accent-color: var(--theme-accent); cursor: inherit; }
 .field-contents { display: contents; }
 .field-stack { display: grid; gap: 6px; }
-.text-control, button { font: inherit; }
+.text-control, :where(.ui-button, .select-trigger) { font: inherit; }
 .text-control { min-width: 0; max-width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #bbc8ce; border-radius: 8px; color: var(--ink); background: var(--surface); }
 .native-select { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2328556b' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 .task-assignee-field { flex-shrink: 0; width: 168px; }
 .task-assignee-field .select-trigger { font-size: 0.875rem; }
 .completed-assignee { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+:where(.ui-button, .select-trigger):not(:where(.app-navigation-control)) { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+.icon-button { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
+.icon-button svg { width: 19px; height: 19px; }
 .undo-button { color: var(--accent-ink); background: transparent; border: 1px solid #c8dce7; font-size: 0.875rem; }
 .undo-button:hover { background: #eef6fa; }
 .add-task-panel { padding: 24px; }
@@ -1024,8 +1025,6 @@ button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16
 .recipe-editor-step { display: grid; gap: 6px; }
 .recipe-editor-actions, .recipe-order-buttons { display: flex; gap: 6px; }
 .recipe-editor-actions { flex-wrap: wrap; }
-.recipe-order-buttons button { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
-.recipe-order-buttons svg { width: 19px; height: 19px; }
 .recipe-move-up svg { rotate: 180deg; }
 @media (max-width: 680px) {
     .recipe-method { grid-template-columns: minmax(0, 1fr); }
@@ -1098,7 +1097,6 @@ button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16
     background: var(--theme-active);
     clip-path: polygon(0 0, calc(100% - var(--panel-corner)) 0, 100% var(--panel-corner), 100% 100%, 0 100%);
 }
-.shopping-item-action svg { width: 19px; height: 19px; }
 .shopping-item-action:hover:not(:disabled) { color: var(--theme-checkmark); background: var(--theme-accent); }
 .shopping-page .shopping-item-action:focus-visible { outline-color: currentColor; outline-offset: -5px; }
 .shopping-item-action:disabled { opacity: 0.55; cursor: default; }
