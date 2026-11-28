@@ -2,7 +2,7 @@ use super::{
     create_recipe, get_recipe, update_recipe, Ingredient, RecipeContents, SaveRecipe, Section, Step,
 };
 use crate::card_navigation::{replace_page, NavigationLink};
-use crate::Route;
+use crate::AppView;
 use dioxus::prelude::*;
 
 #[derive(Clone, Default, PartialEq)]
@@ -171,7 +171,7 @@ pub(crate) fn NewRecipe() -> Element {
         document::Title { "Lavemill · Add recipe" }
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/new", "data-navigation-parent": "/recipes",
-            NavigationLink { class: "recipe-back-link", to: Route::Recipes {}, "All recipes" }
+            NavigationLink { class: "recipe-back-link", to: AppView::Recipes {}, "All recipes" }
             header { class: "recipe-heading", h1 { "Add recipe" } }
             RecipeEditor {}
         }
@@ -190,7 +190,7 @@ fn EditRecipeContent(id: i64) -> Element {
         document::Title { "Lavemill · Edit recipe" }
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/{id}/edit", "data-navigation-parent": "/recipes/{id}",
-            NavigationLink { class: "recipe-back-link", to: Route::RecipeDetail { id }, "Back to recipe" }
+            NavigationLink { class: "recipe-back-link", to: AppView::RecipeDetail { id }, "Back to recipe" }
             header { class: "recipe-heading", h1 { "Edit recipe" } }
             match recipe.read().as_ref() {
                 Some(Ok(Some(recipe))) => rsx! {
@@ -275,7 +275,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
                     None => create_recipe(draft).await,
                 };
                 match result {
-                    Ok(SaveRecipe::Saved(id)) => { replace_page(navigator, Route::RecipeDetail { id }).await; }
+                    Ok(SaveRecipe::Saved(id)) => { replace_page(navigator, AppView::RecipeDetail { id }).await; }
                     Ok(SaveRecipe::Invalid(message)) => error.set(message),
                     Ok(SaveRecipe::Conflict) => {
                         conflict.set(true);
@@ -298,7 +298,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
                 if !error().is_empty() { p { class: "form-error", role: "alert", {error()} } }
                 if conflict() {
                     if let Some(target) = target {
-                        Link { to: Route::RecipeDetail { id: target.id }, new_tab: true, "View latest recipe in a new tab" }
+                        Link { to: AppView::RecipeDetail { id: target.id }, new_tab: true, "View latest recipe in a new tab" }
                     }
                 }
                 button { class: "recipe-control primary-button", r#type: "submit", "Save recipe" }

@@ -1,4 +1,4 @@
-use super::{CardHeading, Route};
+use super::{AppView, CardHeading};
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
 use dioxus::prelude::*;
 
@@ -68,7 +68,7 @@ pub(super) fn ShoppingCard() -> Element {
         .or_else(|| initial.as_ref()?.as_ref().ok());
     rsx! {
         crate::card_navigation::HomeCard {
-            to: Route::Shopping {}, label: "Open shopping list", heading: "shopping-title", scrollable: true,
+            to: AppView::Shopping {}, label: "Open shopping list", heading: "shopping-title", scrollable: true,
             CardHeading { icon: "shopping", title: "Shopping List", id: "shopping-title",
                 count: match items {
                     Some(items) => format!("{} to get", items.iter().filter(|item| !item.checked).count()),

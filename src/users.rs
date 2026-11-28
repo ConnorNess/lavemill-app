@@ -597,7 +597,7 @@ fn PasswordReset(id: i64, is_admin: bool) -> Element {
                     if matches!(result, Ok(None)) {
                         password.set(String::new());
                         if is_admin {
-                            navigator.replace(crate::Route::Login { error: None });
+                            navigator.replace(crate::AppView::Login { error: None });
                             return;
                         }
                     }

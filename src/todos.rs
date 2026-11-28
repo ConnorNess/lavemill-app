@@ -1,4 +1,4 @@
-use super::{CardHeading, Route};
+use super::{AppView, CardHeading};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -243,7 +243,7 @@ pub(super) fn TasksCard() -> Element {
     });
     rsx! {
         crate::card_navigation::HomeCard {
-            to: Route::Todos {}, label: "Open to-dos", heading: "tasks-title", scrollable: true,
+            to: AppView::Todos {}, label: "Open to-dos", heading: "tasks-title", scrollable: true,
             CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: format!("{open} open") }
             div { class: "card-body",
                 if refresh_failed() {

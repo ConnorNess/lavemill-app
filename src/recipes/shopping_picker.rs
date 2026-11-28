@@ -1,7 +1,7 @@
 use super::{
     add_recipe_ingredients, AddRecipeIngredients, Ingredient, IngredientPosition, Section,
 };
-use crate::{card_navigation::NavigationLink, Route};
+use crate::{card_navigation::NavigationLink, AppView};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
 
@@ -53,7 +53,7 @@ pub(super) fn ShoppingPicker(
             }
         }
         if feedback().is_some() {
-            NavigationLink { to: Route::Shopping {}, anchor: true, "View shopping list" }
+            NavigationLink { to: AppView::Shopping {}, anchor: true, "View shopping list" }
         }
         dialog { id: "recipe-shopping-picker", class: "recipe-shopping-picker surface-panel",
             aria_labelledby: "recipe-shopping-picker-title",

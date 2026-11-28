@@ -1,13 +1,17 @@
 use crate::{
     theme::{use_header_theme_preview, use_theme_preview, PreviewSource},
-    Route,
+    AppView,
 };
 use dioxus::prelude::*;
 use dioxus::router::Navigator;
 
+pub(crate) fn use_view() -> AppView {
+    use_route::<AppView>()
+}
+
 #[component]
 pub(crate) fn HomeCard(
-    to: Route,
+    to: AppView,
     label: &'static str,
     heading: &'static str,
     #[props(default)] scrollable: bool,
@@ -39,7 +43,7 @@ pub(crate) fn HomeCard(
 }
 
 #[component]
-pub(crate) fn ThemePreviewTile(to: Route, children: Element) -> Element {
+pub(crate) fn ThemePreviewTile(to: AppView, children: Element) -> Element {
     let preview = use_header_theme_preview(&to);
     rsx! {
         span {
@@ -64,10 +68,10 @@ pub(crate) fn ThemePreviewTile(to: Route, children: Element) -> Element {
 #[component]
 pub(crate) fn UsersLink() -> Element {
     rsx! {
-        ThemePreviewTile { to: Route::Users {},
+        ThemePreviewTile { to: AppView::Users {},
             NavigationLink {
                 class: "account-icon",
-                to: Route::Users {},
+                to: AppView::Users {},
                 aria_label: "Users",
                 title: "Users",
                 anchor: true,
@@ -80,10 +84,10 @@ pub(crate) fn UsersLink() -> Element {
 #[component]
 pub(crate) fn RecipesLink() -> Element {
     rsx! {
-        ThemePreviewTile { to: Route::Recipes {},
+        ThemePreviewTile { to: AppView::Recipes {},
             NavigationLink {
                 class: "header-tile recipes-link",
-                to: Route::Recipes {},
+                to: AppView::Recipes {},
                 anchor: true,
                 crate::Icon { kind: "recipes" }
                 span { "Recipes" }
@@ -97,7 +101,7 @@ pub(crate) fn HomeLink() -> Element {
     rsx! {
         NavigationLink {
             class: "header-tile brand",
-            to: Route::Home {},
+            to: AppView::Home {},
             crate::Icon { kind: "home" }
             span { "lavemill" }
         }
@@ -106,7 +110,7 @@ pub(crate) fn HomeLink() -> Element {
 
 #[component]
 pub(crate) fn NavigationLink(
-    to: Route,
+    to: AppView,
     class: Option<&'static str>,
     aria_label: Option<&'static str>,
     title: Option<&'static str>,
@@ -114,10 +118,10 @@ pub(crate) fn NavigationLink(
     children: Element,
 ) -> Element {
     let navigator = use_navigator();
-    let current = use_route::<Route>() == to;
+    let current = use_view() == to;
     let destination = to.clone();
-    let path = to.to_string();
-    let anchor_path = anchor.then(|| path.split_once('?').map_or(path.as_str(), |(path, _)| path));
+    let panel = to.panel();
+    let anchor_path = anchor.then_some(panel);
     rsx! {
         Link {
             class: class.map(str::to_owned),
@@ -141,13 +145,13 @@ pub(crate) fn NavigationLink(
     }
 }
 
-pub(crate) async fn replace_page(navigator: Navigator, to: Route) {
+pub(crate) async fn replace_page(navigator: Navigator, to: AppView) {
     if begin_transition(&to, true).await {
         navigator.replace(to);
     }
 }
 
-async fn begin_transition(destination: &Route, replacing: bool) -> bool {
+async fn begin_transition(destination: &AppView, replacing: bool) -> bool {
     let mut transition = document::eval(
         r#"
         const [path, replacing] = await dioxus.recv();
@@ -158,10 +162,7 @@ async fn begin_transition(destination: &Route, replacing: bool) -> bool {
         }
         "#,
     );
-    if transition
-        .send((destination.to_string(), replacing))
-        .is_err()
-    {
+    if transition.send((destination.panel(), replacing)).is_err() {
         return true;
     }
     transition.recv::<bool>().await.unwrap_or(true)

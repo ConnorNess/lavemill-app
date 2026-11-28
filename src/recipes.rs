@@ -1,5 +1,5 @@
 use crate::card_navigation::{replace_page, NavigationLink};
-use crate::Route;
+use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -164,7 +164,7 @@ pub(super) fn Recipes() -> Element {
             header { class: "recipe-heading",
                 h1 { "Recipes" }
                 if !guest {
-                    NavigationLink { class: "recipe-action recipe-control primary-button", to: Route::NewRecipe {}, anchor: true, "Add recipe" }
+                    NavigationLink { class: "recipe-action recipe-control primary-button", to: AppView::NewRecipe {}, anchor: true, "Add recipe" }
                 }
             }
             match recipes.read().as_ref() {
@@ -173,7 +173,7 @@ pub(super) fn Recipes() -> Element {
                     ul { class: "recipe-cards",
                         for card in cards {
                             li { key: "{card.id}",
-                                NavigationLink { class: "recipe-card surface-panel", to: Route::RecipeDetail { id: card.id }, anchor: true, "{card.title}" }
+                                NavigationLink { class: "recipe-card surface-panel", to: AppView::RecipeDetail { id: card.id }, anchor: true, "{card.title}" }
                             }
                         }
                     }
@@ -204,7 +204,7 @@ fn RecipeDetailContent(id: i64) -> Element {
                         h1 { "{recipe.contents.title}" }
                         if !guest {
                             div { class: "recipe-detail-actions",
-                                NavigationLink { class: "recipe-action recipe-control secondary-button", to: Route::EditRecipe { id }, anchor: true,
+                                NavigationLink { class: "recipe-action recipe-control secondary-button", to: AppView::EditRecipe { id }, anchor: true,
                                     crate::Icon { kind: "pencil" }
                                     "Edit recipe"
                                 }
@@ -267,7 +267,7 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                         match delete_recipe(id, revision, typed_title).await {
                             Ok(true) => {
                                 let _ = document::eval(r#"document.getElementById("recipe-delete-dialog")?.close();"#);
-                                replace_page(navigator, Route::Recipes {}).await;
+                                replace_page(navigator, AppView::Recipes {}).await;
                             }
                             Ok(false) => {
                                 stale.set(true);

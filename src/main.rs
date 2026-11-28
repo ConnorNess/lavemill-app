@@ -36,7 +36,7 @@ mod shopping_storage;
 use shopping::{Shopping, ShoppingCard};
 
 #[derive(Debug, Clone, Routable, PartialEq)]
-enum Route {
+enum AppView {
     #[route("/login?:error")]
     Login { error: Option<String> },
     #[layout(HouseholdLayout)]
@@ -62,6 +62,26 @@ enum Route {
     },
     #[route("/users")]
     Users {},
+}
+
+impl AppView {
+    fn allowed(&self, viewer: &auth::Viewer) -> bool {
+        match self {
+            Self::Users {} => viewer.is_admin(),
+            Self::Calendar { .. } | Self::NewRecipe {} | Self::EditRecipe { .. } => {
+                !matches!(viewer, auth::Viewer::Guest)
+            }
+            _ => true,
+        }
+    }
+
+    fn panel(&self) -> String {
+        match self {
+            Self::Calendar { .. } => "/calendar".into(),
+            Self::Login { .. } => "/login".into(),
+            _ => self.to_string(),
+        }
+    }
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -107,7 +127,7 @@ fn App() -> Element {
         document::Link { rel: "stylesheet", href: "{FONT_ASSETS}/fonts.css" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         document::Script { src: CARD_NAVIGATION, defer: true }
-        Router::<Route> {}
+        Router::<AppView> {}
     }
 }
 
@@ -118,19 +138,15 @@ fn HouseholdLayout() -> Element {
     let mut account_open = use_signal(|| false);
     let viewer = use_server_future(auth::current_viewer)?;
     use_context_provider(|| viewer);
-    let route = use_route::<Route>();
-    let blocked = matches!(viewer.read().as_ref(), Some(Ok(Some(auth::Viewer::Guest))))
-        && matches!(
-            route,
-            Route::Calendar { .. }
-                | Route::Users {}
-                | Route::NewRecipe {}
-                | Route::EditRecipe { .. }
-        );
+    let route = card_navigation::use_view();
+    let blocked = match viewer.read().as_ref() {
+        Some(Ok(Some(viewer))) => !route.allowed(viewer),
+        _ => false,
+    };
     let navigator = use_navigator();
     use_effect(use_reactive!(|blocked| {
         if blocked {
-            navigator.replace(Route::Home {});
+            navigator.replace(AppView::Home {});
         }
     }));
     let viewer = viewer.read();
@@ -176,7 +192,7 @@ fn HouseholdLayout() -> Element {
             }
         }
         if !blocked {
-            Outlet::<Route> {}
+            Outlet::<AppView> {}
         }
     }
 }

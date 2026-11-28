@@ -1,4 +1,4 @@
-use crate::{CardHeading, Route};
+use crate::{AppView, CardHeading};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -180,7 +180,7 @@ pub fn CalendarCard() -> Element {
     let agenda = agenda.read();
     rsx! {
         crate::card_navigation::HomeCard {
-            to: Route::Calendar { view: None, date: None, notice: None },
+            to: AppView::Calendar { view: None, date: None, notice: None },
             label: "Open shared calendar", heading: "calendar-title",
             CardHeading {
                 icon: "calendar",
@@ -197,7 +197,7 @@ pub fn CalendarCard() -> Element {
                         if !agenda.has_shared_calendars {
                             p { "Your household hasn’t shared a calendar yet." }
                             crate::card_navigation::NavigationLink {
-                                to: Route::Calendar {
+                                to: AppView::Calendar {
                                     view: None,
                                     date: None,
                                     notice: Some("manage".into()),
@@ -302,8 +302,8 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
     }
 }
 
-fn period_route(view: Option<String>, date: String) -> Route {
-    Route::Calendar {
+fn period_route(view: Option<String>, date: String) -> AppView {
+    AppView::Calendar {
         view,
         date: Some(date),
         notice: None,
@@ -609,20 +609,20 @@ mod tests {
     #[test]
     fn calendar_routes_round_trip_view_date_and_oauth_notice() {
         assert_eq!(
-            "/calendar".parse::<Route>().unwrap(),
-            Route::Calendar {
+            "/calendar".parse::<AppView>().unwrap(),
+            AppView::Calendar {
                 view: None,
                 date: None,
                 notice: None,
             }
         );
         let route = period_route(Some("month".into()), "2026-12-31".into());
-        assert_eq!(route.to_string().parse::<Route>().unwrap(), route);
+        assert_eq!(route.to_string().parse::<AppView>().unwrap(), route);
         assert_eq!(
             "/calendar?notice=outlook_cancelled"
-                .parse::<Route>()
+                .parse::<AppView>()
                 .unwrap(),
-            Route::Calendar {
+            AppView::Calendar {
                 view: None,
                 date: None,
                 notice: Some("outlook_cancelled".into())

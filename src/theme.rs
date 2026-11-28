@@ -1,4 +1,4 @@
-use crate::Route;
+use crate::{card_navigation::use_view, AppView};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -11,17 +11,17 @@ pub(crate) enum Theme {
 }
 
 impl Theme {
-    fn for_route(route: &Route) -> Option<Self> {
+    fn for_route(route: &AppView) -> Option<Self> {
         match route {
-            Route::Home {} => None,
-            Route::Shopping {} => Some(Self::Orange),
-            Route::Calendar { .. } => Some(Self::Purple),
-            Route::Users {} => Some(Self::Blue),
-            Route::Recipes {}
-            | Route::NewRecipe {}
-            | Route::EditRecipe { .. }
-            | Route::RecipeDetail { .. } => Some(Self::Red),
-            Route::Login { .. } | Route::Todos {} => Some(Self::Mint),
+            AppView::Home {} => None,
+            AppView::Shopping {} => Some(Self::Orange),
+            AppView::Calendar { .. } => Some(Self::Purple),
+            AppView::Users {} => Some(Self::Blue),
+            AppView::Recipes {}
+            | AppView::NewRecipe {}
+            | AppView::EditRecipe { .. }
+            | AppView::RecipeDetail { .. } => Some(Self::Red),
+            AppView::Login { .. } | AppView::Todos {} => Some(Self::Mint),
         }
     }
 
@@ -41,8 +41,8 @@ struct ActiveTheme(Signal<Theme>);
 
 #[derive(Clone, Copy)]
 struct HeaderPreview {
-    pointer: Signal<Option<(Route, Theme)>>,
-    focus: Signal<Option<(Route, Theme)>>,
+    pointer: Signal<Option<(AppView, Theme)>>,
+    focus: Signal<Option<(AppView, Theme)>>,
 }
 
 #[derive(Clone, Copy)]
@@ -60,7 +60,7 @@ impl ActiveTheme {
 }
 
 pub(crate) fn use_household_theme() -> Theme {
-    let route = use_route::<Route>();
+    let route = use_view();
     let route_theme = Theme::for_route(&route);
     let active = use_context_provider(|| ActiveTheme(Signal::new(Theme::Mint)));
     let header = use_context_provider(|| HeaderPreview {
@@ -91,8 +91,8 @@ pub(crate) fn use_household_theme() -> Theme {
     route_theme.unwrap_or_else(|| (active.0)())
 }
 
-pub(crate) fn use_theme_preview(destination: &Route) -> impl Fn() + Copy {
-    let on_home = matches!(use_route::<Route>(), Route::Home {});
+pub(crate) fn use_theme_preview(destination: &AppView) -> impl Fn() + Copy {
+    let on_home = matches!(use_view(), AppView::Home {});
     let theme = Theme::for_route(destination).filter(|_| on_home);
     let active: ActiveTheme = use_context();
 
@@ -103,15 +103,15 @@ pub(crate) fn use_theme_preview(destination: &Route) -> impl Fn() + Copy {
     }
 }
 
-pub(crate) fn use_header_theme_preview(destination: &Route) -> Callback<(PreviewSource, bool)> {
-    let route = use_route::<Route>();
+pub(crate) fn use_header_theme_preview(destination: &AppView) -> Callback<(PreviewSource, bool)> {
+    let route = use_view();
     let theme = Theme::for_route(destination);
     let active: ActiveTheme = use_context();
     let header: HeaderPreview = use_context();
 
     Callback::new(move |(source, entering)| {
         let Some(theme) = theme else { return };
-        if matches!(route, Route::Home {}) {
+        if matches!(route, AppView::Home {}) {
             if entering {
                 active.select(theme);
             }
