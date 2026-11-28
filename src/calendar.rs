@@ -1,6 +1,6 @@
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{CardHeading, Heading, HeadingLevel};
-use crate::ui::{Panel, PanelStyle};
+use crate::ui::{
+    Button, ButtonStyle, CardHeading, Heading, HeadingLevel, Notice, NoticeKind, Panel, PanelStyle,
+};
 use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -216,7 +216,7 @@ pub fn CalendarCard() -> Element {
                 match agenda.as_ref() {
                     Some(Ok(Some(agenda))) => rsx! {
                         if agenda.incomplete {
-                            p { role: "status", "Some shared calendars could not be loaded." }
+                            Notice { kind: NoticeKind::Status, "Some shared calendars could not be loaded." }
                         }
                         if !agenda.has_shared_calendars {
                             p { "Your household hasn’t shared a calendar yet." }
@@ -255,7 +255,7 @@ pub fn CalendarCard() -> Element {
                         p { "Calendar linking is unavailable on this server." }
                     },
                     Some(Err(_)) => rsx! {
-                        p { role: "alert", "Could not load the shared calendar. Reload to try again." }
+                        Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
                     },
                     None => rsx! {
                         p { "Loading the shared calendar…" }
@@ -346,7 +346,7 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
                 aria_label: "Calendar connections",
                 if manage_open() {
                     if let Some(message) = message {
-                        p { role: "status", "{message}" }
+                        Notice { kind: NoticeKind::Status, "{message}" }
                     }
                     div { class: "calendar-connections",
                         CalendarConnection { provider: Provider::Google, revision: revision() }
@@ -415,7 +415,7 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
     };
     let Ok(data) = result else {
         return rsx! {
-            p { role: "alert", "Could not load the shared calendar. Reload to try again." }
+            Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
         };
     };
     let selected = selected_day().unwrap_or_else(|| data.date.clone());
@@ -452,7 +452,7 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
             }
         }
         if data.incomplete {
-            p { role: "status", "Some shared calendars could not be loaded." }
+            Notice { kind: NoticeKind::Status, "Some shared calendars could not be loaded." }
         }
         if !data.configured {
             p { class: "row-note", "Calendar linking is unavailable on this server." }
@@ -726,7 +726,7 @@ fn CalendarConnection(provider: Provider, revision: u64) -> Element {
                     p { "{name} linking is unavailable on this server." }
                 },
                 Some(Err(_)) => rsx! {
-                    p { role: "alert", "Could not check your calendar connection. Reload to try again." }
+                    Notice { kind: NoticeKind::Alert, "Could not check your calendar connection. Reload to try again." }
                 },
                 None => rsx! {
                     p { "Checking your calendar connection…" }
@@ -773,7 +773,7 @@ fn CalendarSharing(
     };
     rsx! {
         if let Some(message) = share_status {
-            p { role: "status", "{message}" }
+            Notice { kind: NoticeKind::Status, "{message}" }
         }
         if let CalendarChoices::Available(calendars) = choices {
             if calendars.is_empty() {

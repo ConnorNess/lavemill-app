@@ -1,5 +1,4 @@
-use crate::ui::Button;
-use crate::ui::{Heading, HeadingLevel};
+use crate::ui::{Button, Heading, HeadingLevel, Notice, NoticeKind};
 use dioxus::prelude::*;
 #[cfg(feature = "server")]
 mod accounts;
@@ -132,7 +131,7 @@ fn App() -> Element {
         Some(Ok(Some(_))) => rsx! { HouseholdLayout {} },
         Some(Ok(None)) => rsx! { Login {} },
         Some(Err(_)) => {
-            rsx! { main { class: "dashboard", p { role: "alert", "Could not check your session. Reload to try again." } } }
+            rsx! { main { class: "dashboard", Notice { kind: NoticeKind::Alert, "Could not check your session. Reload to try again." } } }
         }
         None => rsx! { main { class: "dashboard", p { "Checking your session…" } } },
     };
@@ -217,7 +216,7 @@ fn HouseholdLayout() -> Element {
         }
         {view}
         if sign_out_failed() {
-            p { class: "form-error", role: "alert", "Could not sign out. Please try again." }
+            Notice { kind: NoticeKind::Error, "Could not sign out. Please try again." }
         }
     }
 }

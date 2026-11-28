@@ -1,7 +1,7 @@
-use crate::ui::Panel;
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{FieldStyle, InputKind, TextField};
-use crate::ui::{Heading, HeadingLevel};
+use crate::ui::{
+    Button, ButtonStyle, FieldStyle, Heading, HeadingLevel, InputKind, Notice, NoticeKind, Panel,
+    TextField,
+};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -172,7 +172,7 @@ pub fn Login() -> Element {
                     TextField { style: FieldStyle::Login, id: "login-password", label: "Password", icon: "lock",
                         name: "password", kind: InputKind::Password, autocomplete: "current-password", required: true }
                     if let Some(message) = message {
-                        p { class: "form-error", role: "alert", "{message}" }
+                        Notice { kind: NoticeKind::Error, "{message}" }
                     }
                     Button { style: ButtonStyle::Primary, submit: true, disabled: pending(), "Sign in" }
                 }

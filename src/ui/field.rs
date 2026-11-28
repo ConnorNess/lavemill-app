@@ -1,3 +1,4 @@
+use super::{Notice, NoticeKind};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -92,7 +93,7 @@ fn FieldFrame(
                 p { id: description_id, "{description}" }
             }
             if let Some(error) = error {
-                p { id: error_id, class: "form-error", role: "alert", "{error}" }
+                Notice { kind: NoticeKind::Error, id: error_id, "{error}" }
             }
         }
     }

@@ -1,10 +1,10 @@
 use super::{
     add_recipe_ingredients, AddRecipeIngredients, Ingredient, IngredientPosition, Section,
 };
-use crate::ui::{set_dialog_open, Dialog, DialogActions};
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{Checkbox, CheckboxStyle};
-use crate::ui::{Heading, HeadingLevel};
+use crate::ui::{
+    set_dialog_open, Button, ButtonStyle, Checkbox, CheckboxStyle, Dialog, DialogActions, Heading,
+    HeadingLevel, Notice, NoticeKind,
+};
 use crate::{card_navigation::NavigationLink, AppView};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
@@ -44,9 +44,9 @@ pub(super) fn ShoppingPicker(
             },
             "Add to shopping list"
         }
-        div { class: "recipe-shopping-feedback", role: "status",
+        Notice { kind: NoticeKind::Status, class: "recipe-shopping-feedback",
             if let Some((added, skipped)) = feedback() {
-                p { "Added {added}. Skipped {skipped} already on the shopping list." }
+                "Added {added}. Skipped {skipped} already on the shopping list."
             }
         }
         if feedback().is_some() {
@@ -115,7 +115,7 @@ pub(super) fn ShoppingPicker(
                         }
                     }
                     if !error().is_empty() {
-                        p { class: "form-error", role: "alert", "{error}" }
+                        Notice { kind: NoticeKind::Error, "{error}" }
                     }
                     DialogActions {
                         Button {

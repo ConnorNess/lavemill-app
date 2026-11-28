@@ -1,8 +1,8 @@
 use super::AppView;
-use crate::ui::Panel;
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{CardHeading, CountBadge, Heading, HeadingLevel};
-use crate::ui::{Checkbox, FieldStyle, InputKind, TextArea, TextField};
+use crate::ui::{
+    Button, ButtonStyle, CardHeading, Checkbox, CountBadge, FieldStyle, Heading, HeadingLevel,
+    InputKind, Notice, NoticeKind, Panel, TextArea, TextField,
+};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -251,12 +251,12 @@ pub(super) fn TasksCard() -> Element {
             CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: format!("{open} open") }
             div { class: "card-body",
                 if refresh_failed() {
-                    p { class: "form-error", role: "alert", "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
+                    Notice { kind: NoticeKind::Error, "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
                 } else if !error().is_empty() {
-                    p { class: "form-error", role: "alert", "{error}" }
+                    Notice { kind: NoticeKind::Error, "{error}" }
                 }
                 if let Some(data) = current {
-                    if tasks.is_empty() { p { class: "empty-tasks", "No to-dos yet." } }
+                    if tasks.is_empty() { Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No to-dos yet." } }
                     ul { class: "item-list task-list",
                         for task in tasks {
                             TaskPreviewRow { key: "{task.id}", task: task.clone(),
@@ -266,7 +266,7 @@ pub(super) fn TasksCard() -> Element {
                         }
                     }
                 } else if matches!(result.as_ref(), Some(Err(_))) {
-                    p { role: "alert", "Could not load tasks. Reload to try again." }
+                    Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." }
                 } else {
                     p { "Loading tasks…" }
                 }
@@ -341,7 +341,7 @@ pub(super) fn Todos() -> Element {
                         }
                     }
                 },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load tasks. Reload to try again." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." } },
                 None => rsx! { p { "Loading tasks…" } },
             }
         }
@@ -358,7 +358,7 @@ fn TaskGroup(group: Group, tasks: Vec<Task>, members: Vec<Member>) -> Element {
                 CountBadge { "{tasks.len()}" }
             }
             if tasks.is_empty() {
-                p { class: "empty-tasks", "No {group.title().to_lowercase()} tasks." }
+                Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No {group.title().to_lowercase()} tasks." }
             } else {
                 ul { class: "item-list",
                     for task in tasks {
@@ -590,7 +590,7 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                         }
                     }
                 }
-                if !error().is_empty() { p { class: "form-error", role: "alert", "{error}" } }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, "{error}" } }
             }
             if !open {
                 span { class: "completed-assignee", {task.assignee.as_deref().unwrap_or("Unassigned")} }
@@ -837,9 +837,9 @@ fn AddTaskForm(today: String, members: Vec<Member>) -> Element {
                 label { r#for: "new-task-assignee", "Assigned to" }
                 MemberSelect { id: "new-task-assignee", label: "Assigned to", value: selected_assignee, members,
                     disabled: pending(), on_change: move |value| assignee.set(value) }
-                if !error().is_empty() { p { class: "form-error", role: "alert", "{error}" } }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, "{error}" } }
                 Button { style: ButtonStyle::Primary, submit: true, disabled: pending(), "Add task" }
-                p { class: "form-feedback", role: "status", "{feedback}" }
+                Notice { kind: NoticeKind::Success, "{feedback}" }
             }
         }
     }

@@ -1,7 +1,6 @@
-use crate::ui::Panel;
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{Heading, HeadingLevel};
-use crate::ui::{InputKind, TextField};
+use crate::ui::{
+    Button, ButtonStyle, Heading, HeadingLevel, InputKind, Notice, NoticeKind, Panel, TextField,
+};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -317,7 +316,7 @@ pub fn Users() -> Element {
                                 "Add user"
                             }
                         }
-                        if added() { p { class: "form-feedback", role: "status", "User added." } }
+                        if added() { Notice { kind: NoticeKind::Success, "User added." } }
                         div { id: "users-workspace",
                             if adding() {
                                 Panel { class: "user-add-card add-task-panel",
@@ -366,7 +365,7 @@ pub fn Users() -> Element {
                         }
                     }
                 },
-                Some(Err(_)) => rsx! { p { class: "form-error", role: "alert", "Could not load users. Check your session and reload." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Error, "Could not load users. Check your session and reload." } },
                 None => rsx! { p { "Loading users…" } },
             }
         }
@@ -680,8 +679,8 @@ fn form_notice(result: Result<Option<String>, ServerFnError>, success: &str) -> 
 #[component]
 fn FormNotice(notice: Option<(bool, String)>) -> Element {
     match notice {
-        Some((true, message)) => rsx! { p { class: "form-feedback", role: "status", "{message}" } },
-        Some((false, message)) => rsx! { p { class: "form-error", role: "alert", "{message}" } },
+        Some((true, message)) => rsx! { Notice { kind: NoticeKind::Success, "{message}" } },
+        Some((false, message)) => rsx! { Notice { kind: NoticeKind::Error, "{message}" } },
         None => rsx! {},
     }
 }

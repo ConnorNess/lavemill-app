@@ -1,9 +1,8 @@
 use crate::card_navigation::{replace_page, NavigationLink};
-use crate::ui::Panel;
-use crate::ui::{set_dialog_open, Dialog, DialogActions};
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{FieldStyle, TextField};
-use crate::ui::{Heading, HeadingLevel};
+use crate::ui::{
+    set_dialog_open, Button, ButtonStyle, Dialog, DialogActions, FieldStyle, Heading, HeadingLevel,
+    Notice, NoticeKind, Panel, TextField,
+};
 use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -183,7 +182,7 @@ pub(super) fn Recipes() -> Element {
                         }
                     }
                 },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load recipes. Reload to try again." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load recipes. Reload to try again." } },
                 None => rsx! { p { "Loading recipes…" } },
             }
         }
@@ -224,7 +223,7 @@ fn RecipeDetailContent(id: i64) -> Element {
                     }
                 },
                 Some(Ok(None)) => rsx! { Heading { level: HeadingLevel::Page, "Recipe not found" } },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load this recipe. Reload to try again." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load this recipe. Reload to try again." } },
                 None => rsx! { p { "Loading recipe…" } },
             }
         }
@@ -288,7 +287,7 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                         oninput: move |event: FormEvent| confirmation.set(event.value()),
                     }
                     if !error().is_empty() {
-                        p { class: "form-error", role: "alert", "{error}" }
+                        Notice { kind: NoticeKind::Error, "{error}" }
                     }
                     DialogActions {
                         Button {

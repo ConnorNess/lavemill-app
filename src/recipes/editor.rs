@@ -2,10 +2,10 @@ use super::{
     create_recipe, get_recipe, update_recipe, Ingredient, RecipeContents, SaveRecipe, Section, Step,
 };
 use crate::card_navigation::{replace_page, NavigationLink};
-use crate::ui::Panel;
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{FieldStyle, TextArea, TextField};
-use crate::ui::{Heading, HeadingLevel};
+use crate::ui::{
+    Button, ButtonStyle, FieldStyle, Heading, HeadingLevel, Notice, NoticeKind, Panel, TextArea,
+    TextField,
+};
 use crate::AppView;
 use dioxus::prelude::*;
 
@@ -201,7 +201,7 @@ fn EditRecipeContent(id: i64) -> Element {
                     RecipeEditor { target: EditTarget { id, revision: recipe.revision }, initial: recipe.contents.clone() }
                 },
                 Some(Ok(None)) => rsx! { p { "Recipe not found." } },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load this recipe. Reload to try again." } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load this recipe. Reload to try again." } },
                 None => rsx! { p { "Loading recipe…" } },
             }
         }
@@ -299,7 +299,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
                     EditItems { items: ingredients, ingredients: true }
                     EditItems { items: steps, ingredients: false }
                 }
-                if !error().is_empty() { p { class: "form-error", role: "alert", {error()} } }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, {error()} } }
                 if conflict() {
                     if let Some(target) = target {
                         Button {
@@ -330,8 +330,8 @@ fn LatestRecipe(id: i64) -> Element {
                     super::RecipeMethod { contents: recipe.contents.clone() }
                 },
                 Some(Ok(None)) => rsx! { p { "This recipe is no longer available." } },
-                Some(Err(_)) => rsx! { p { role: "alert", "Could not load the latest recipe." } },
-                None => rsx! { p { role: "status", "Loading the latest recipe…" } },
+                Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load the latest recipe." } },
+                None => rsx! { Notice { kind: NoticeKind::Status, "Loading the latest recipe…" } },
             }
         }
     }

@@ -1,9 +1,9 @@
 use super::AppView;
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
-use crate::ui::Panel;
-use crate::ui::{Button, ButtonStyle};
-use crate::ui::{CardHeading, CountBadge, Heading, HeadingLevel};
-use crate::ui::{Checkbox, FieldStyle, TextField};
+use crate::ui::{
+    Button, ButtonStyle, CardHeading, Checkbox, CountBadge, FieldStyle, Heading, HeadingLevel,
+    Notice, NoticeKind, Panel, TextField,
+};
 use dioxus::prelude::*;
 
 #[derive(Clone, PartialEq)]
@@ -81,11 +81,11 @@ pub(super) fn ShoppingCard() -> Element {
             }
             div { class: "card-body",
                 if (actions.refresh_failed)() {
-                    p { class: "form-error", role: "alert", "Your change was saved, but the shopping list could not refresh. Reload the page to try again." }
+                    Notice { kind: NoticeKind::Error, "Your change was saved, but the shopping list could not refresh. Reload the page to try again." }
                 }
                 if let Some(items) = items {
                     if !items.iter().any(|item| !item.checked) {
-                        p { class: "shopping-empty", "Nothing to pick up." }
+                        Notice { kind: NoticeKind::Empty, class: "shopping-empty", "Nothing to pick up." }
                     }
                     ul { class: "item-list shopping-list",
                         for item in items.iter().filter(|item| !item.checked) {
@@ -101,9 +101,9 @@ pub(super) fn ShoppingCard() -> Element {
                         }
                     }
                 } else if matches!(initial.as_ref(), Some(Err(_))) {
-                    p { class: "form-error", role: "alert", "Could not load the shopping list." }
+                    Notice { kind: NoticeKind::Error, "Could not load the shopping list." }
                 } else {
-                    p { class: "shopping-empty", role: "status", "Loading shopping list…" }
+                    Notice { kind: NoticeKind::Status, class: "shopping-empty", "Loading shopping list…" }
                 }
             }
         }
@@ -122,7 +122,7 @@ fn PreviewRow(item: ShoppingItem) -> Element {
             div { class: "row-copy",
                 span { class: "row-title", "{item.name}" }
                 if let Some(quantity) = item.quantity { span { class: "row-note", "{quantity}" } }
-                if !error().is_empty() { p { class: "form-error", role: "alert", "{error}" } }
+                if !error().is_empty() { Notice { kind: NoticeKind::Error, "{error}" } }
             }
         }
     }
@@ -149,7 +149,7 @@ pub(super) fn Shopping() -> Element {
                 Heading { level: HeadingLevel::Page, "Shopping List" }
             }
             if refresh_failed || load_failed {
-                p { class: "form-error", role: "alert",
+                Notice { kind: NoticeKind::Error,
                     if items.is_some() { "Your change was saved, but the list could not refresh." }
                     else { "Could not load the shopping list." }
                 }
@@ -172,7 +172,7 @@ pub(super) fn Shopping() -> Element {
                     ShoppingGroup { checked: true, items: items.iter().filter(|item| item.checked).cloned().collect(), editing }
                 }
             } else if !load_failed {
-                p { class: "shopping-empty", role: "status", "Loading shopping list…" }
+                Notice { kind: NoticeKind::Status, class: "shopping-empty", "Loading shopping list…" }
             }
         }
     }
@@ -189,7 +189,7 @@ fn ShoppingGroup(checked: bool, items: Vec<ShoppingItem>, editing: Signal<Option
                 CountBadge { "{items.len()}" }
             }
             if items.is_empty() {
-                p { class: "shopping-empty", if checked { "No items picked up." } else { "Nothing to pick up." } }
+                Notice { kind: NoticeKind::Empty, class: "shopping-empty", if checked { "No items picked up." } else { "Nothing to pick up." } }
             } else {
                 ul { class: "item-list shopping-page-list",
                     for item in items {
@@ -234,8 +234,8 @@ fn QuickAdd() -> Element {
             TextField { style: FieldStyle::Shopping, id: "shopping-quantity", label: "Quantity (optional)", name: "quantity", value: "{quantity}", readonly: actions.disabled(), oninput: move |event: FormEvent| quantity.set(event.value())
             }
             Button { style: ButtonStyle::Primary, submit: true, disabled: actions.disabled(), "Add item" }
-            if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", "{error}" } }
-            p { class: "form-feedback shopping-form-message", role: "status", "{feedback}" }
+            if !error().is_empty() { Notice { kind: NoticeKind::Error, class: "shopping-form-message", "{error}" } }
+            Notice { kind: NoticeKind::Success, class: "shopping-form-message", "{feedback}" }
         }
     }
 }
@@ -287,7 +287,7 @@ fn ShoppingItemRow(item: ShoppingItem, mut editing: Signal<Option<i64>>) -> Elem
                     crate::Icon { kind: "trash" }
                 }
             }
-            if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", "{error}" } }
+            if !error().is_empty() { Notice { kind: NoticeKind::Error, class: "shopping-form-message", "{error}" } }
         }
     }
 }
@@ -345,7 +345,7 @@ fn ShoppingEditForm(
             TextField { style: FieldStyle::Shopping, id: "edit-quantity-{id}", label: "Quantity (optional)", name: "quantity", value: "{quantity}", readonly: actions.disabled(),
                     oninput: move |event: FormEvent| { quantity.set(event.value()) }
             }
-            if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", {error()} } }
+            if !error().is_empty() { Notice { kind: NoticeKind::Error, class: "shopping-form-message", {error()} } }
             div { class: "shopping-edit-actions",
                 Button { style: ButtonStyle::Primary, submit: true, disabled: actions.disabled(), "Save" }
                 Button { style: ButtonStyle::Secondary, disabled: (actions.pending)(), onclick: move |_| editing.set(None), "Cancel" }
@@ -366,7 +366,7 @@ fn RemovedNotice() -> Element {
     rsx! {
         div { class: "shopping-removal-status surface-panel",
             if let Some(RemovedItem { id, name }) = removed() {
-                p { role: "status", "Removed {name}." }
+                Notice { kind: NoticeKind::Status, "Removed {name}." }
                 Button { style: ButtonStyle::Secondary, aria_label: "Undo removal of {name}",
                     disabled: actions.disabled(),
                     onclick: move |_| async move {
@@ -377,7 +377,7 @@ fn RemovedNotice() -> Element {
                         }
                     }, "Undo" }
                 if let Some((_, message)) = error().filter(|(failed_id, _)| *failed_id == id) {
-                    p { class: "form-error", role: "alert", "{message}" }
+                    Notice { kind: NoticeKind::Error, "{message}" }
                 }
             }
         }

@@ -1,4 +1,4 @@
-use crate::ui::Heading;
+use crate::ui::{Heading, Notice, NoticeKind};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -199,7 +199,7 @@ pub(super) fn ActivitySection() -> Element {
         return rsx! {
             section { class: "activity-section", aria_labelledby: "user-activity-heading",
                 Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
-                p { class: "activity-placeholder", role: "status",
+                Notice { kind: NoticeKind::Status, class: "activity-placeholder",
                     if initial.is_some() {
                         span { class: "activity-empty", "NO ACTIVITY" }
                     } else {
