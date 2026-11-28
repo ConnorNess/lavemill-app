@@ -25,10 +25,70 @@ pub async fn current_viewer() -> Result<Option<Viewer>, ServerFnError> {
     Ok(request_viewer())
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Session {
+    initial: Resource<Result<Option<Viewer>, ServerFnError>>,
+    changed: Signal<Option<Option<Viewer>>>,
+}
+
+impl Session {
+    pub(crate) fn provide(initial: Resource<Result<Option<Viewer>, ServerFnError>>) {
+        use_context_provider(|| Self {
+            initial,
+            changed: Signal::new(None),
+        });
+    }
+
+    pub(crate) fn viewer(self) -> Option<Result<Option<Viewer>, ServerFnError>> {
+        if let Some(viewer) = (self.changed)() {
+            return Some(Ok(viewer));
+        }
+        self.initial.read().clone()
+    }
+
+    pub(crate) fn set(mut self, viewer: Option<Viewer>) {
+        self.changed.set(Some(viewer));
+    }
+}
+
+pub(crate) async fn post_form<T: serde::de::DeserializeOwned>(
+    path: &str,
+    fields: &[(&str, &str)],
+) -> Result<T, ()> {
+    let mut request = document::eval(
+        r#"
+        const [path, fields] = await dioxus.recv();
+        try {
+            const response = await fetch(path, {
+                method: "POST",
+                body: new URLSearchParams(fields),
+                credentials: "same-origin",
+                redirect: "error",
+            });
+            dioxus.send({ value: await response.json() });
+        } catch {
+            dioxus.send({});
+        }
+        "#,
+    );
+    #[derive(Deserialize)]
+    struct Response<T> {
+        value: Option<T>,
+    }
+    request.send((path, fields)).map_err(|_| ())?;
+    request
+        .recv::<Response<T>>()
+        .await
+        .map_err(|_| ())?
+        .value
+        .ok_or(())
+}
+
 pub(crate) fn use_is_guest() -> bool {
-    let viewer = use_context::<Resource<Result<Option<Viewer>, ServerFnError>>>();
-    let is_guest = matches!(viewer.read().as_ref(), Some(Ok(Some(Viewer::Guest))));
-    is_guest
+    matches!(
+        use_context::<Session>().viewer(),
+        Some(Ok(Some(Viewer::Guest)))
+    )
 }
 
 #[cfg(feature = "server")]
@@ -51,6 +111,41 @@ pub(crate) fn require_member() -> Result<MemberViewer, ServerFnError> {
 
 #[component]
 pub fn Login(error: Option<String>) -> Element {
+    let mut error = use_signal(move || error);
+    let mut pending = use_signal(|| false);
+    let session = use_context::<Session>();
+    let navigator = use_navigator();
+    let sign_in = Callback::new(move |(guest, username, password): (bool, String, String)| {
+        if pending() {
+            return;
+        }
+        pending.set(true);
+        error.set(None);
+        spawn(async move {
+            let result = if guest {
+                post_form::<String>("/auth/guest", &[]).await
+            } else {
+                post_form::<String>(
+                    "/auth/login",
+                    &[("username", &username), ("password", &password)],
+                )
+                .await
+            };
+            match result.as_deref() {
+                Ok("ok") => match current_viewer().await {
+                    Ok(Some(viewer)) => {
+                        session.set(Some(viewer));
+                        navigator.replace(crate::AppView::Home {});
+                    }
+                    _ => error.set(Some("unavailable".into())),
+                },
+                Ok(code) => error.set(Some(code.into())),
+                Err(()) => error.set(Some("unavailable".into())),
+            }
+            pending.set(false);
+        });
+    });
+    let error = error();
     let message = match error.as_deref() {
         Some("credentials") => Some("The username or password is incorrect."),
         Some("retry") => Some("Too many attempts. Try again in a minute."),
@@ -66,7 +161,10 @@ pub fn Login(error: Option<String>) -> Element {
             }
             section { class: "add-task-panel surface-panel", aria_labelledby: "sign-in-heading",
                 h1 { id: "sign-in-heading", "Sign in" }
-                form { action: "/auth/login", method: "post",
+                form { method: "post", onsubmit: move |event| {
+                    event.prevent_default();
+                    sign_in.call((false, form_field(&event, "username"), form_field(&event, "password")));
+                },
                     label { class: "login-field", r#for: "login-username",
                         span { class: "login-field-icon", crate::Icon { kind: "users" } }
                         span { class: "sr-only", "Username" }
@@ -80,14 +178,27 @@ pub fn Login(error: Option<String>) -> Element {
                     if let Some(message) = message {
                         p { class: "form-error", role: "alert", "{message}" }
                     }
-                    button { class: "primary-button", r#type: "submit", "Sign in" }
+                    button { class: "primary-button", r#type: "submit", disabled: pending(), "Sign in" }
                 }
-                form { class: "guest-signin", action: "/auth/guest", method: "post",
-                    button { class: "secondary-button", r#type: "submit", "Continue as guest" }
+                form { class: "guest-signin", method: "post", onsubmit: move |event| {
+                    event.prevent_default();
+                    sign_in.call((true, String::new(), String::new()));
+                },
+                    button { class: "secondary-button", r#type: "submit", disabled: pending(), "Continue as guest" }
                 }
             }
         }
     }
+}
+
+pub(crate) fn form_field(form: &FormData, name: &str) -> String {
+    form.values()
+        .into_iter()
+        .find_map(|(key, value)| match value {
+            FormValue::Text(text) if key == name => Some(text),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(feature = "server")]
@@ -102,7 +213,7 @@ pub mod server {
             middleware::{self, Next},
             response::{IntoResponse, Redirect, Response},
             routing::{get, post},
-            Form, Router,
+            Form, Json, Router,
         },
         DioxusRouterExt, ServeConfig,
     };
@@ -577,10 +688,10 @@ pub mod server {
     ) -> Response {
         let username = accounts::username(&credentials.username).unwrap_or_default();
         if !state.attempts.lock().unwrap().allow(&username) {
-            return Redirect::to("/login?error=retry").into_response();
+            return (StatusCode::TOO_MANY_REQUESTS, Json("retry")).into_response();
         }
         let Ok(slot) = state.verification_slots.clone().try_acquire_owned() else {
-            return Redirect::to("/login?error=retry").into_response();
+            return (StatusCode::TOO_MANY_REQUESTS, Json("retry")).into_response();
         };
         let previous = state.token(&headers);
         let dummy_hash = state.dummy_hash.clone();
@@ -592,11 +703,11 @@ pub mod server {
         match result {
             Ok(Some(token)) => (
                 [(header::SET_COOKIE, state.cookie(&token, SESSION_SECONDS))],
-                Redirect::to("/"),
+                Json("ok"),
             )
                 .into_response(),
-            Ok(None) => Redirect::to("/login?error=credentials").into_response(),
-            Err(_) => Redirect::to("/login?error=unavailable").into_response(),
+            Ok(None) => (StatusCode::UNAUTHORIZED, Json("credentials")).into_response(),
+            Err(_) => (StatusCode::SERVICE_UNAVAILABLE, Json("unavailable")).into_response(),
         }
     }
 
@@ -619,16 +730,12 @@ pub mod server {
                     .into_response();
             }
         }
-        (
-            [(header::SET_COOKIE, state.cookie("", 0))],
-            Redirect::to("/login"),
-        )
-            .into_response()
+        ([(header::SET_COOKIE, state.cookie("", 0))], Json("ok")).into_response()
     }
 
     async fn sign_in_as_guest(State(state): State<AuthState>, headers: HeaderMap) -> Response {
         if !state.guest_attempts.lock().unwrap().allow() {
-            return Redirect::to("/login?error=retry").into_response();
+            return (StatusCode::TOO_MANY_REQUESTS, Json("retry")).into_response();
         }
         let previous = state.token(&headers);
         match run_blocking(move || issue_guest_session(&mut connection()?, previous)).await {
@@ -637,10 +744,10 @@ pub mod server {
                     header::SET_COOKIE,
                     state.cookie(&token, GUEST_SESSION_SECONDS),
                 )],
-                Redirect::to("/"),
+                Json("ok"),
             )
                 .into_response(),
-            Err(_) => Redirect::to("/login?error=unavailable").into_response(),
+            Err(_) => (StatusCode::SERVICE_UNAVAILABLE, Json("unavailable")).into_response(),
         }
     }
 

@@ -123,6 +123,7 @@ fn main() {
 
 #[component]
 fn App() -> Element {
+    auth::Session::provide(use_server_future(auth::current_viewer)?);
     rsx! {
         document::Link { rel: "stylesheet", href: "{FONT_ASSETS}/fonts.css" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
@@ -136,10 +137,12 @@ fn HouseholdLayout() -> Element {
     use_context_provider(|| Signal::new(None::<shopping::RemovedItem>));
     let theme = theme::use_household_theme();
     let mut account_open = use_signal(|| false);
-    let viewer = use_server_future(auth::current_viewer)?;
-    use_context_provider(|| viewer);
+    let session = use_context::<auth::Session>();
+    let mut signing_out = use_signal(|| false);
+    let mut sign_out_failed = use_signal(|| false);
+    let viewer = session.viewer();
     let route = card_navigation::use_view();
-    let blocked = match viewer.read().as_ref() {
+    let blocked = match viewer.as_ref() {
         Some(Ok(Some(viewer))) => !route.allowed(viewer),
         _ => false,
     };
@@ -149,7 +152,6 @@ fn HouseholdLayout() -> Element {
             navigator.replace(AppView::Home {});
         }
     }));
-    let viewer = viewer.read();
     let is_admin = match viewer.as_ref() {
         Some(Ok(Some(viewer))) => viewer.is_admin(),
         Some(Ok(None)) => {
@@ -185,14 +187,31 @@ fn HouseholdLayout() -> Element {
                             Icon { kind: "users" }
                         }
                     }
-                    form { class: "account-signout", action: "/auth/logout", method: "post",
-                        button { r#type: "submit", "Sign out" }
+                    form { class: "account-signout", method: "post", onsubmit: move |event| {
+                        event.prevent_default();
+                        if signing_out() { return; }
+                        signing_out.set(true);
+                        sign_out_failed.set(false);
+                        spawn(async move {
+                            if matches!(auth::post_form::<String>("/auth/logout", &[]).await.as_deref(), Ok("ok")) {
+                                session.set(None);
+                                navigator.replace(AppView::Login { error: None });
+                            } else {
+                                sign_out_failed.set(true);
+                            }
+                            signing_out.set(false);
+                        });
+                    },
+                        button { r#type: "submit", disabled: signing_out(), "Sign out" }
                     }
                 }
             }
         }
         if !blocked {
             Outlet::<AppView> {}
+        }
+        if sign_out_failed() {
+            p { class: "form-error", role: "alert", "Could not sign out. Please try again." }
         }
     }
 }
