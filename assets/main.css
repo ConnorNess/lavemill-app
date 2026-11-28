@@ -994,21 +994,19 @@ body:has(.todos-page) { min-height: 0; }
 }
 .recipe-shopping-feedback p { margin: 8px 0 0; color: var(--accent-ink); font-size: 0.875rem; }
 .recipe-shopping-link { text-decoration: underline; }
-.recipe-shopping-picker, .recipe-delete-dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(16px, 3vw, 24px); color: var(--theme-ink); }
-.recipe-shopping-picker::backdrop, .recipe-delete-dialog::backdrop { background: color-mix(in srgb, var(--theme-backdrop) 58%, transparent); }
-:is(.recipe-shopping-picker, .recipe-delete-dialog) h2 { margin: 0 0 12px; padding-block-end: 8px; border-block-end: 1px solid var(--line); }
-:is(.recipe-shopping-picker, .recipe-delete-dialog) fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.modal-dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(16px, 3vw, 24px); color: var(--theme-ink); }
+.modal-dialog::backdrop { background: color-mix(in srgb, var(--theme-backdrop) 58%, transparent); }
+.modal-dialog > .heading { margin: 0 0 12px; padding-block-end: 8px; border-block-end: 1px solid var(--line); }
+.modal-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .recipe-delete-dialog .field-stack { font-weight: 600; }
-.recipe-delete-actions { justify-content: flex-end; margin-top: 12px; }
-.recipe-delete-actions .primary-button { margin: 0; }
 .recipe-shopping-ingredients { max-block-size: min(50dvh, 22rem); overflow: auto; overscroll-behavior: contain; padding: 4px; }
 .recipe-shopping-section + .recipe-shopping-section { margin-top: 12px; }
 .recipe-shopping-section h3 { margin: 0; font-size: 1rem; }
 .checkbox-labelled { cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 7px; }
 .recipe-shopping-section .checkbox + .checkbox { border-block-start: 1px solid var(--line); }
 .checkbox-labelled input { flex: 0 0 auto; width: 18px; height: 18px; }
-.recipe-shopping-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.recipe-shopping-actions .primary-button { margin: 0; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.dialog-actions .primary-button { margin: 0; }
 .recipe-editor { container: recipe-editor / inline-size; }
 .recipe-editor fieldset { min-width: 0; margin: 0; }
 .recipe-editor .recipe-editor-fields { border: 0; padding: 0; }

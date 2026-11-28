@@ -1,5 +1,6 @@
 use crate::card_navigation::{replace_page, NavigationLink};
 use crate::ui::Panel;
+use crate::ui::{set_dialog_open, Dialog, DialogActions};
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, TextField};
 use crate::ui::{Heading, HeadingLevel};
@@ -230,6 +231,8 @@ fn RecipeDetailContent(id: i64) -> Element {
     }
 }
 
+const DELETE_DIALOG: &str = "recipe-delete-dialog";
+
 #[component]
 fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
     let navigator = crate::card_navigation::use_navigation();
@@ -247,19 +250,11 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                 if !stale() {
                     error.set("");
                 }
-                let _ = document::eval(r#"
-                    const dialog = document.getElementById("recipe-delete-dialog");
-                    dialog.oncancel = (event) => {
-                        if (dialog.querySelector("fieldset").disabled) event.preventDefault();
-                    };
-                    dialog.showModal();
-                "#);
+                set_dialog_open(DELETE_DIALOG, true);
             },
             "Delete recipe"
         }
-        dialog { id: "recipe-delete-dialog", class: "recipe-delete-dialog surface-panel",
-            aria_labelledby: "recipe-delete-title",
-            Heading { id: "recipe-delete-title", "Delete recipe?" }
+        Dialog { id: DELETE_DIALOG, class: "recipe-delete-dialog", title: "Delete recipe?",
             p { "This permanently deletes the recipe, including its ingredients and steps." }
             form {
                 onsubmit: move |event| {
@@ -273,7 +268,7 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                     spawn(async move {
                         match delete_recipe(id, revision, typed_title).await {
                             Ok(true) => {
-                                let _ = document::eval(r#"document.getElementById("recipe-delete-dialog")?.close();"#);
+                                set_dialog_open(DELETE_DIALOG, false);
                                 replace_page(navigator, AppView::Recipes {}).await;
                             }
                             Ok(false) => {
@@ -295,10 +290,10 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                     if !error().is_empty() {
                         p { class: "form-error", role: "alert", "{error}" }
                     }
-                    div { class: "recipe-detail-actions recipe-delete-actions",
+                    DialogActions {
                         Button {
                             style: ButtonStyle::Secondary, class: "recipe-control",
-                            onclick: move |_| { let _ = document::eval(r#"document.getElementById("recipe-delete-dialog").close();"#); },
+                            onclick: move |_| set_dialog_open(DELETE_DIALOG, false),
                             "Cancel"
                         }
                         if matches_title && !stale() {

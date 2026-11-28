@@ -1,10 +1,12 @@
 mod button;
 mod checkbox;
+mod dialog;
 mod field;
 mod heading;
 mod panel;
 mod select;
 
+pub(crate) use dialog::{set_dialog_open, Dialog, DialogActions};
 pub(crate) use field::{FieldStyle, InputKind, TextArea, TextField};
 
 pub(crate) use button::{Button, ButtonStyle};

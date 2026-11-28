@@ -1,6 +1,7 @@
 use super::{
     add_recipe_ingredients, AddRecipeIngredients, Ingredient, IngredientPosition, Section,
 };
+use crate::ui::{set_dialog_open, Dialog, DialogActions};
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{Checkbox, CheckboxStyle};
 use crate::ui::{Heading, HeadingLevel};
@@ -8,14 +9,7 @@ use crate::{card_navigation::NavigationLink, AppView};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
 
-const OPEN_PICKER: &str = r#"
-    const dialog = document.getElementById("recipe-shopping-picker");
-    dialog.oncancel = (event) => {
-        if (dialog.querySelector("fieldset").disabled) event.preventDefault();
-    };
-    dialog.showModal();
-"#;
-const CLOSE_PICKER: &str = r#"document.getElementById("recipe-shopping-picker").close();"#;
+const SHOPPING_DIALOG: &str = "recipe-shopping-picker";
 
 #[component]
 pub(super) fn ShoppingPicker(
@@ -46,7 +40,7 @@ pub(super) fn ShoppingPicker(
                 if !stale() {
                     error.set("");
                 }
-                let _ = document::eval(OPEN_PICKER);
+                set_dialog_open(SHOPPING_DIALOG, true);
             },
             "Add to shopping list"
         }
@@ -58,9 +52,7 @@ pub(super) fn ShoppingPicker(
         if feedback().is_some() {
             NavigationLink { class: "recipe-shopping-link", to: AppView::Shopping {}, anchor: true, "View shopping list" }
         }
-        dialog { id: "recipe-shopping-picker", class: "recipe-shopping-picker surface-panel",
-            aria_labelledby: "recipe-shopping-picker-title",
-            Heading { id: "recipe-shopping-picker-title", "Add to shopping list" }
+        Dialog { id: SHOPPING_DIALOG, class: "recipe-shopping-picker", title: "Add to shopping list",
             form {
                 onsubmit: move |event| {
                     event.prevent_default();
@@ -74,7 +66,7 @@ pub(super) fn ShoppingPicker(
                         match add_recipe_ingredients(id, revision, positions).await {
                             Ok(AddRecipeIngredients::Added { added, skipped }) => {
                                 feedback.set(Some((added, skipped)));
-                                let _ = document::eval(CLOSE_PICKER);
+                                set_dialog_open(SHOPPING_DIALOG, false);
                             }
                             Ok(AddRecipeIngredients::InvalidSelection) => {
                                 error.set("Choose ingredients and try again.");
@@ -125,17 +117,17 @@ pub(super) fn ShoppingPicker(
                     if !error().is_empty() {
                         p { class: "form-error", role: "alert", "{error}" }
                     }
-                    div { class: "recipe-shopping-actions",
+                    DialogActions {
                         Button {
                             style: ButtonStyle::Secondary, class: "recipe-control",
-                            onclick: move |_| { let _ = document::eval(CLOSE_PICKER); },
+                            onclick: move |_| set_dialog_open(SHOPPING_DIALOG, false),
                             "Cancel"
                         }
                         if stale() {
                             Button {
                                 style: ButtonStyle::Primary, class: "recipe-control",
                                 onclick: move |_| {
-                                    let _ = document::eval(CLOSE_PICKER);
+                                    set_dialog_open(SHOPPING_DIALOG, false);
                                     on_reload.call(());
                                 },
                                 "Reload recipe"
