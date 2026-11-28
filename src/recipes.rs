@@ -1,4 +1,5 @@
 use crate::card_navigation::{replace_page, NavigationLink};
+use crate::ui::{FieldStyle, TextField};
 use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -283,14 +284,11 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
                     });
                 },
                 fieldset { disabled: pending(),
-                    label {
-                        "Type “{title}” to confirm"
-                        input {
-                            class: "recipe-field",
-                            r#type: "text", autocomplete: "off", spellcheck: false,
-                            value: "{confirmation}", disabled: stale(),
-                            oninput: move |event| confirmation.set(event.value()),
-                        }
+                    TextField {
+                        style: FieldStyle::RecipeConfirmation, id: "recipe-delete-confirmation", label: "Type “{title}” to confirm",
+                        autocomplete: "off", spellcheck: false,
+                        value: "{confirmation}", disabled: stale(),
+                        oninput: move |event: FormEvent| confirmation.set(event.value()),
                     }
                     if !error().is_empty() {
                         p { class: "form-error", role: "alert", "{error}" }

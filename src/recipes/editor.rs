@@ -2,6 +2,7 @@ use super::{
     create_recipe, get_recipe, update_recipe, Ingredient, RecipeContents, SaveRecipe, Section, Step,
 };
 use crate::card_navigation::{replace_page, NavigationLink};
+use crate::ui::{FieldStyle, TextArea, TextField};
 use crate::AppView;
 use dioxus::prelude::*;
 
@@ -289,10 +290,8 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
             });
         },
             fieldset { disabled: pending(), class: "recipe-editor-fields",
-                label { class: "recipe-title-field surface-panel",
-                    "Title"
-                    input { class: "recipe-field", required: true, value: title(), oninput: move |event| title.set(event.value()) }
-                }
+                TextField { style: FieldStyle::RecipeTitle, id: "recipe-editor-title", label: "Title",
+                    required: true, value: title(), oninput: move |event: FormEvent| title.set(event.value()) }
                 div { class: "recipe-editor-columns",
                     EditItems { items: ingredients, ingredients: true }
                     EditItems { items: steps, ingredients: false }
@@ -418,13 +417,13 @@ fn EditSubsection(
     rsx! {
         fieldset { class: "recipe-editor-subsection surface-panel", aria_label: "{heading} subsection at position {index + 1}",
             div { class: "recipe-editor-row",
-                input {
-                    class: "recipe-field",
+                TextField {
+                    style: FieldStyle::Recipe,
                     required: true,
                     aria_label: "Subsection name",
                     placeholder: "Subsection name",
                     value: section.heading.clone(),
-                    oninput: move |event| {
+                    oninput: move |event: FormEvent| {
                         if let Some(section) = subsection_mut(&mut items.write(), section_key) {
                             section.heading = event.value();
                         }
@@ -485,17 +484,17 @@ fn EntryRow(
         div { class: "recipe-editor-row",
             if ingredients {
                 div { class: "recipe-editor-ingredient",
-                    input { class: "recipe-field", required: true, aria_label: "Ingredient name", placeholder: "Ingredient name",
-                        value: entry.text, oninput: move |event| update.call(EntryChange::Text(event.value())) }
-                    input { class: "recipe-field", aria_label: "Quantity (optional)", placeholder: "Quantity",
-                        value: entry.detail, oninput: move |event| update.call(EntryChange::Detail(event.value())) }
+                    TextField { style: FieldStyle::Recipe, required: true, aria_label: "Ingredient name", placeholder: "Ingredient name",
+                        value: entry.text, oninput: move |event: FormEvent| update.call(EntryChange::Text(event.value())) }
+                    TextField { style: FieldStyle::Recipe, aria_label: "Quantity (optional)", placeholder: "Quantity",
+                        value: entry.detail, oninput: move |event: FormEvent| update.call(EntryChange::Detail(event.value())) }
                 }
             } else {
                 div { class: "recipe-editor-step",
-                    textarea { class: "recipe-field", required: true, rows: 2, aria_label: "Instructions", placeholder: "Instructions",
-                        value: entry.text, oninput: move |event| update.call(EntryChange::Text(event.value())) }
-                    textarea { class: "recipe-field", rows: 1, aria_label: "Note (optional)", placeholder: "Note (optional)",
-                        value: entry.detail, oninput: move |event| update.call(EntryChange::Detail(event.value())) }
+                    TextArea { style: FieldStyle::Recipe, required: true, rows: 2, aria_label: "Instructions", placeholder: "Instructions",
+                        value: entry.text, oninput: move |event: FormEvent| update.call(EntryChange::Text(event.value())) }
+                    TextArea { style: FieldStyle::Recipe, rows: 1, aria_label: "Note (optional)", placeholder: "Note (optional)",
+                        value: entry.detail, oninput: move |event: FormEvent| update.call(EntryChange::Detail(event.value())) }
                 }
             }
             OrderButtons { label, index, count, change: order }

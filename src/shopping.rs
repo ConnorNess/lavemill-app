@@ -1,5 +1,6 @@
 use super::{AppView, CardHeading};
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
+use crate::ui::{FieldStyle, TextField};
 use dioxus::prelude::*;
 
 #[derive(Clone, PartialEq)]
@@ -224,15 +225,10 @@ fn QuickAdd() -> Element {
                     Err(message) => { error.set(message); feedback.set(String::new()); }
                 } }
             },
-            div { class: "shopping-form-field",
-                label { r#for: "shopping-name", "Item" }
-                input { id: "shopping-name", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
-                    oninput: move |event| { name.set(event.value()); error.set(String::new()); feedback.set(String::new()); }
-                }
+            TextField { style: FieldStyle::Shopping, id: "shopping-name", label: "Item", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
+                    oninput: move |event: FormEvent| { name.set(event.value()); error.set(String::new()); feedback.set(String::new()); }
             }
-            div { class: "shopping-form-field",
-                label { r#for: "shopping-quantity", "Quantity (optional)" }
-                input { id: "shopping-quantity", name: "quantity", value: "{quantity}", readonly: actions.disabled(), oninput: move |event| quantity.set(event.value()) }
+            TextField { style: FieldStyle::Shopping, id: "shopping-quantity", label: "Quantity (optional)", name: "quantity", value: "{quantity}", readonly: actions.disabled(), oninput: move |event: FormEvent| quantity.set(event.value())
             }
             button { class: "primary-button", r#type: "submit", disabled: actions.disabled(), "Add item" }
             if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", "{error}" } }
@@ -345,19 +341,13 @@ fn ShoppingEditForm(
                     }
                 }
             },
-            div { class: "shopping-form-field",
-                label { r#for: "edit-name-{id}", "Item" }
-                input { id: "edit-name-{id}", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
-                    oninput: move |event| {
+            TextField { style: FieldStyle::Shopping, id: "edit-name-{id}", label: "Item", name: "name", required: true, value: "{name}", readonly: actions.disabled(),
+                    oninput: move |event: FormEvent| {
                         name.set(event.value()); error.set(String::new());
                     }
-                }
             }
-            div { class: "shopping-form-field",
-                label { r#for: "edit-quantity-{id}", "Quantity (optional)" }
-                input { id: "edit-quantity-{id}", name: "quantity", value: "{quantity}", readonly: actions.disabled(),
-                    oninput: move |event| { quantity.set(event.value()) }
-                }
+            TextField { style: FieldStyle::Shopping, id: "edit-quantity-{id}", label: "Quantity (optional)", name: "quantity", value: "{quantity}", readonly: actions.disabled(),
+                    oninput: move |event: FormEvent| { quantity.set(event.value()) }
             }
             if !error().is_empty() { p { class: "form-error shopping-form-message", role: "alert", {error()} } }
             div { class: "shopping-edit-actions",

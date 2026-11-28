@@ -1,3 +1,4 @@
+use crate::ui::{InputKind, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -489,12 +490,10 @@ fn SteamProfileForm(id: i64, initial: Option<String>) -> Element {
                 submission.report(result, "Steam profile saved.");
             }
         },
-            label { r#for: "steam-id-{id}", "SteamID64" }
-            input { id: "steam-id-{id}", inputmode: "numeric", value: "{input}",
-                aria_describedby: "steam-id-help-{id}", disabled: submission.disabled(),
-                oninput: move |event| input.set(event.value()),
+            TextField { id: "steam-id-{id}", label: "SteamID64", inputmode: "numeric", value: "{input}",
+                description: "Link at the member’s request to share their visible playing activity with the household. Clear the field and save to unlink.", disabled: submission.disabled(),
+                oninput: move |event: FormEvent| input.set(event.value()),
             }
-            p { id: "steam-id-help-{id}", "Link at the member’s request to share their visible playing activity with the household. Clear the field and save to unlink." }
             button { class: "undo-button", r#type: "submit",
                 disabled: submission.disabled() || input().trim() == saved(), "Save Steam profile"
             }
@@ -560,16 +559,13 @@ fn UserDetails(#[props(default)] user: Option<User>, on_created: EventHandler<Us
                 submission.report(result, "Details saved.");
             }
         },
-            label { r#for: "{form_id}-username", "Username" }
-            input { id: "{form_id}-username", name: "username", autocomplete: "off", value: "{username}", required: true, maxlength: "40", autocapitalize: "none", spellcheck: "false", readonly: (submission.pending)(),
-                onmounted: move |event| async move { if id.is_none() { let _ = event.set_focus(true).await; } },
-                oninput: move |event| username.set(event.value()) }
-            label { r#for: "{form_id}-first", "First name" }
-            input { id: "{form_id}-first", name: "first_name", autocomplete: "off", value: "{first}", required: true, maxlength: "80", readonly: (submission.pending)(),
-                oninput: move |event| first.set(event.value()) }
-            label { r#for: "{form_id}-last", "Last name" }
-            input { id: "{form_id}-last", name: "last_name", autocomplete: "off", value: "{last}", required: true, maxlength: "80", readonly: (submission.pending)(),
-                oninput: move |event| last.set(event.value()) }
+            TextField { id: "{form_id}-username", label: "Username", name: "username", autocomplete: "off", value: "{username}", required: true, maxlength: "40", autocapitalize: "none", spellcheck: false, readonly: (submission.pending)(),
+                onmounted: move |event: MountedEvent| async move { if id.is_none() { let _ = event.set_focus(true).await; } },
+                oninput: move |event: FormEvent| username.set(event.value()) }
+            TextField { id: "{form_id}-first", label: "First name", name: "first_name", autocomplete: "off", value: "{first}", required: true, maxlength: "80", readonly: (submission.pending)(),
+                oninput: move |event: FormEvent| first.set(event.value()) }
+            TextField { id: "{form_id}-last", label: "Last name", name: "last_name", autocomplete: "off", value: "{last}", required: true, maxlength: "80", readonly: (submission.pending)(),
+                oninput: move |event: FormEvent| last.set(event.value()) }
             if id.is_none() {
                 PasswordField { id: "new-user-password".to_owned(), label: "Password", password, readonly: (submission.pending)() }
             }
@@ -619,10 +615,9 @@ fn PasswordField(
     readonly: bool,
 ) -> Element {
     rsx! {
-        label { r#for: "{id}", "{label}" }
-        input { id: "{id}", name: "password", r#type: "password", autocomplete: "new-password",
+        TextField { id, label, name: "password", kind: InputKind::Password, autocomplete: "new-password",
             value: "{password}", required: true, readonly,
-            oninput: move |event| password.set(event.value()) }
+            oninput: move |event: FormEvent| password.set(event.value()) }
     }
 }
 

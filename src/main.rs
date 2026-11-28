@@ -14,6 +14,7 @@ mod homelab;
 mod household_time;
 mod select_field;
 mod theme;
+mod ui;
 mod users;
 use users::Users;
 #[cfg(feature = "server")]

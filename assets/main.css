@@ -816,8 +816,10 @@ body:has(.todos-page) { min-height: 0; }
 }
 .task-check-target { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
 .task-check-target input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent-ink); cursor: pointer; }
-input, select, button { font: inherit; }
-input:not([type="checkbox"]), select { min-width: 0; max-width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #bbc8ce; border-radius: 8px; color: var(--ink); background: var(--surface); }
+.field-contents { display: contents; }
+.field-stack { display: grid; gap: 6px; }
+.text-control, select, button { font: inherit; }
+.text-control, select { min-width: 0; max-width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #bbc8ce; border-radius: 8px; color: var(--ink); background: var(--surface); }
 select { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2328556b' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 .task-assignee-field { flex-shrink: 0; width: 168px; }
 .task-assignee-field .select-trigger { font-size: 0.875rem; }
@@ -829,7 +831,8 @@ button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16
 .add-task-panel h2 { margin-bottom: 20px; }
 .add-task-panel form { display: grid; gap: 8px; }
 .add-task-panel form label { font-size: 0.875rem; font-weight: 600; }
-.add-task-panel form label:not(:first-child) { margin-top: 12px; }
+.add-task-panel form > label:not(:first-child),
+.add-task-panel form > .field-contents:not(:first-child) > label { margin-top: 12px; }
 .add-task-panel input, .add-task-panel select { width: 100%; }
 .calendar-settings form + form { margin-top: 20px; }
 .calendar-settings form button { justify-self: start; }
@@ -994,7 +997,7 @@ button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16
 .recipe-shopping-picker::backdrop, .recipe-delete-dialog::backdrop { background: color-mix(in srgb, var(--theme-backdrop) 58%, transparent); }
 :is(.recipe-shopping-picker, .recipe-delete-dialog) h2 { margin: 0 0 12px; padding-block-end: 8px; border-block-end: 1px solid var(--line); }
 :is(.recipe-shopping-picker, .recipe-delete-dialog) fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.recipe-delete-dialog label { display: grid; gap: 6px; font-weight: 600; }
+.recipe-delete-dialog .field-stack { font-weight: 600; }
 .recipe-delete-actions { justify-content: flex-end; margin-top: 12px; }
 .recipe-delete-actions .primary-button { margin: 0; }
 .recipe-shopping-ingredients { max-block-size: min(50dvh, 22rem); overflow: auto; overscroll-behavior: contain; padding: 4px; }
@@ -1015,7 +1018,6 @@ button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16
 .recipe-editor-section h2 { margin: 0 0 2px; }
 .recipe-editor .recipe-editor-subsection { display: grid; gap: 10px; margin-inline-start: 0.25rem; padding: 12px; box-shadow: none; }
 .recipe-editor-subsection > button { justify-self: start; }
-.recipe-editor label { display: grid; gap: 6px; }
 .recipe-editor textarea { min-height: 44px; padding: 10px 12px; font: inherit; resize: vertical; }
 .recipe-editor .recipe-field::placeholder { color: var(--theme-muted); opacity: 1; }
 .recipe-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }

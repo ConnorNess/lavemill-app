@@ -1,4 +1,5 @@
 use super::{AppView, CardHeading};
+use crate::ui::{FieldStyle, InputKind, TextArea, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -639,22 +640,13 @@ fn EditRepeatForm(
                 });
             },
             p { class: "row-note", "Changes apply to open and future occurrences. Changing the schedule starts it from the date below." }
-            label { r#for: "repeat-title-{id}", "Task" }
-            TodoTextField { icon: "tasks",
-                input { id: "repeat-title-{id}", required: true, value: "{title}", disabled: pending,
-                    onmounted: focus_task_control, oninput: move |event| title.set(event.value()) }
-            }
-            label { r#for: "repeat-description-{id}", "Description (optional)" }
-            TodoTextField { icon: "description",
-                textarea { id: "repeat-description-{id}", value: "{description}", disabled: pending,
-                    oninput: move |event| description.set(event.value()) }
-            }
-            label { r#for: "repeat-date-{id}", "Next due date" }
-            span { class: "todo-field",
-                input { id: "repeat-date-{id}", r#type: "date", required: true, min: "0001-01-01",
+            TextField { style: FieldStyle::Task, id: "repeat-title-{id}", label: "Task", icon: "tasks", required: true, value: "{title}", disabled: pending,
+                    onmounted: focus_task_control, oninput: move |event: FormEvent| title.set(event.value()) }
+            TextArea { style: FieldStyle::Task, id: "repeat-description-{id}", label: "Description (optional)", icon: "description", value: "{description}", disabled: pending,
+                    oninput: move |event: FormEvent| description.set(event.value()) }
+            TextField { style: FieldStyle::Task, id: "repeat-date-{id}", label: "Next due date", kind: InputKind::Date, required: true, min: "0001-01-01",
                     max: "9999-12-31", value: "{due}", disabled: pending,
-                    oninput: move |event| due.set(event.value()) }
-            }
+                    oninput: move |event: FormEvent| due.set(event.value()) }
             label { r#for: "repeat-frequency-{id}", "Repeat" }
             RepeatSelect { id: format!("repeat-frequency-{id}"), value: repeat(), disabled: pending,
                 include_once: false, on_change: move |value| repeat.set(value) }
@@ -727,25 +719,23 @@ fn TaskInlineEditor(
                     on_cancel.call(());
                 }
             },
-            TodoTextField { icon,
-                if field == TaskField::Title {
-                    input { r#type: "text", aria_label: label, aria_required: "true", value: "{value}", readonly: pending,
-                        onmounted: focus_task_control,
-                        oninput: move |event| on_change.call(event.value()),
-                    }
-                } else {
-                    textarea { aria_label: label, value: "{value}", readonly: pending,
-                        onmounted: focus_task_control,
-                        oninput: move |event| on_change.call(event.value()),
-                        onkeydown: move |event| {
-                            if event.key() == Key::Enter && !event.is_composing()
-                                && !event.modifiers().contains(Modifiers::SHIFT)
-                            {
-                                event.prevent_default();
-                                on_save.call(());
-                            }
-                        },
-                    }
+            if field == TaskField::Title {
+                TextField { style: FieldStyle::Task, icon, aria_label: "{label}", aria_required: true, value: "{value}", readonly: pending,
+                    onmounted: focus_task_control,
+                    oninput: move |event: FormEvent| on_change.call(event.value()),
+                }
+            } else {
+                TextArea { style: FieldStyle::Task, icon, aria_label: "{label}", value: "{value}", readonly: pending,
+                    onmounted: focus_task_control,
+                    oninput: move |event: FormEvent| on_change.call(event.value()),
+                    onkeydown: move |event: KeyboardEvent| {
+                        if event.key() == Key::Enter && !event.is_composing()
+                            && !event.modifiers().contains(Modifiers::SHIFT)
+                        {
+                            event.prevent_default();
+                            on_save.call(());
+                        }
+                    },
                 }
             }
             div { class: "task-edit-actions",
@@ -779,16 +769,6 @@ fn MemberSelect(
     rsx! {
         crate::select_field::SelectField { id, label, value, options, disabled,
             on_change: move |value: String| on_change.call(value.parse().ok()),
-        }
-    }
-}
-
-#[component]
-fn TodoTextField(icon: &'static str, children: Element) -> Element {
-    rsx! {
-        span { class: "todo-field todo-text-field",
-            span { class: "todo-field-icon", crate::Icon { kind: icon } }
-            {children}
         }
     }
 }
@@ -850,19 +830,10 @@ fn AddTaskForm(today: String, members: Vec<Member>) -> Element {
                 pending.set(false);
                 });
             },
-                label { r#for: "new-task-title", "Task" }
-                TodoTextField { icon: "tasks",
-                    input { id: "new-task-title", name: "title", required: true, value: "{title}", disabled: pending(),
-                        oninput: move |event| title.set(event.value()) }
-                }
-                label { r#for: "new-task-description", "Description (optional)" }
-                TodoTextField { icon: "description",
-                    textarea { id: "new-task-description", value: "{description}", disabled: pending(), oninput: move |event| description.set(event.value()) }
-                }
-                label { r#for: "new-task-date", "Due date" }
-                span { class: "todo-field",
-                    input { id: "new-task-date", name: "due", r#type: "date", required: true, min: "0001-01-01", max: "9999-12-31", value: "{due}", disabled: pending(), oninput: move |event| due.set(event.value()) }
-                }
+                TextField { style: FieldStyle::Task, id: "new-task-title", label: "Task", icon: "tasks", name: "title", required: true, value: "{title}", disabled: pending(),
+                        oninput: move |event: FormEvent| title.set(event.value()) }
+                TextArea { style: FieldStyle::Task, id: "new-task-description", label: "Description (optional)", icon: "description", value: "{description}", disabled: pending(), oninput: move |event: FormEvent| description.set(event.value()) }
+                TextField { style: FieldStyle::Task, id: "new-task-date", label: "Due date", name: "due", kind: InputKind::Date, required: true, min: "0001-01-01", max: "9999-12-31", value: "{due}", disabled: pending(), oninput: move |event: FormEvent| due.set(event.value()) }
                 label { r#for: "new-task-repeat", "Repeat" }
                 RepeatSelect { id: "new-task-repeat", value: repeat(), disabled: pending(),
                     include_once: true, on_change: move |value| repeat.set(value) }

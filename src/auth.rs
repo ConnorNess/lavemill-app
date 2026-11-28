@@ -1,3 +1,4 @@
+use crate::ui::{FieldStyle, InputKind, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -163,16 +164,10 @@ pub fn Login() -> Element {
                     event.prevent_default();
                     sign_in.call((false, form_field(&event, "username"), form_field(&event, "password")));
                 },
-                    label { class: "login-field", r#for: "login-username",
-                        span { class: "login-field-icon", crate::Icon { kind: "users" } }
-                        span { class: "sr-only", "Username" }
-                        input { id: "login-username", name: "username", autocomplete: "username", maxlength: "40", required: true }
-                    }
-                    label { class: "login-field", r#for: "login-password",
-                        span { class: "login-field-icon", crate::Icon { kind: "lock" } }
-                        span { class: "sr-only", "Password" }
-                        input { id: "login-password", name: "password", r#type: "password", autocomplete: "current-password", required: true }
-                    }
+                    TextField { style: FieldStyle::Login, id: "login-username", label: "Username", icon: "users",
+                        name: "username", autocomplete: "username", maxlength: "40", required: true }
+                    TextField { style: FieldStyle::Login, id: "login-password", label: "Password", icon: "lock",
+                        name: "password", kind: InputKind::Password, autocomplete: "current-password", required: true }
                     if let Some(message) = message {
                         p { class: "form-error", role: "alert", "{message}" }
                     }
