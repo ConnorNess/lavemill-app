@@ -19,6 +19,7 @@ pub(super) fn ShoppingPicker(
     id: i64,
     revision: i64,
     sections: Vec<Section<Ingredient>>,
+    on_reload: EventHandler<()>,
 ) -> Element {
     let mut selection = use_signal(BTreeSet::<IngredientPosition>::new);
     let mut pending = use_signal(|| false);
@@ -136,7 +137,11 @@ pub(super) fn ShoppingPicker(
                             button {
                                 r#type: "button",
                                 class: "recipe-control primary-button",
-                                onclick: move |_| { let _ = document::eval("window.location.reload();"); },
+                                onclick: move |_| {
+                                    let _ = document::eval(CLOSE_PICKER);
+                                    stale.set(false);
+                                    on_reload.call(());
+                                },
                                 "Reload recipe"
                             }
                         } else {

@@ -193,11 +193,11 @@ pub(super) fn RecipeDetail(id: i64) -> Element {
 #[component]
 fn RecipeDetailContent(id: i64) -> Element {
     let guest = crate::auth::use_is_guest();
-    let recipe = use_server_future(move || get_recipe(id))?;
+    let mut detail = use_server_future(move || get_recipe(id))?;
     rsx! {
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/{id}", "data-navigation-parent": "/recipes",
-            match recipe.read().as_ref() {
+            match detail.read().as_ref() {
                 Some(Ok(Some(recipe))) => rsx! {
                     document::Title { "Lavemill · {recipe.contents.title}" }
                     header { class: "recipe-heading",
@@ -212,7 +212,11 @@ fn RecipeDetailContent(id: i64) -> Element {
                             }
                         }
                     }
-                    RecipeMethod { id, revision: recipe.revision, contents: recipe.contents.clone() }
+                    RecipeMethod {
+                        contents: recipe.contents.clone(),
+                        shopping_target: (!guest).then_some((id, recipe.revision)),
+                        on_reload: move |_| detail.restart(),
+                    }
                 },
                 Some(Ok(None)) => rsx! { h1 { "Recipe not found" } },
                 Some(Err(_)) => rsx! { p { role: "alert", "Could not load this recipe. Reload to try again." } },
@@ -310,8 +314,11 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
 }
 
 #[component]
-fn RecipeMethod(id: i64, revision: i64, contents: RecipeContents) -> Element {
-    let guest = crate::auth::use_is_guest();
+fn RecipeMethod(
+    contents: RecipeContents,
+    shopping_target: Option<(i64, i64)>,
+    #[props(default)] on_reload: EventHandler<()>,
+) -> Element {
     let step_numbers = contents.steps.iter().scan(1, |start, section| {
         let current = *start;
         *start += section.entries.len();
@@ -321,11 +328,13 @@ fn RecipeMethod(id: i64, revision: i64, contents: RecipeContents) -> Element {
         div { class: "recipe-method",
             section { class: "surface-panel",
                 h2 { "Ingredients" }
-                if !guest && contents.ingredients.iter().any(|section| !section.entries.is_empty()) {
+                if let Some((id, revision)) = shopping_target.filter(|_| contents.ingredients.iter().any(|section| !section.entries.is_empty())) {
                     shopping_picker::ShoppingPicker {
+                        key: "{id}-{revision}",
                         id,
                         revision,
                         sections: contents.ingredients.clone(),
+                        on_reload,
                     }
                 }
                 for section in &contents.ingredients {

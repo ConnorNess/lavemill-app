@@ -236,6 +236,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
     let mut pending = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut conflict = use_signal(|| false);
+    let mut preview_open = use_signal(|| false);
     let navigator = use_navigator();
     use_effect(move || {
         if target.is_some() {
@@ -258,6 +259,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
             pending.set(true);
             error.set(String::new());
             conflict.set(false);
+            preview_open.set(false);
             let draft = RecipeContents {
                 title: title(),
                 ingredients: contents(&ingredients.read(), |fields| Ingredient {
@@ -298,10 +300,37 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
                 if !error().is_empty() { p { class: "form-error", role: "alert", {error()} } }
                 if conflict() {
                     if let Some(target) = target {
-                        Link { to: AppView::RecipeDetail { id: target.id }, new_tab: true, "View latest recipe in a new tab" }
+                        button {
+                            r#type: "button",
+                            class: "secondary-button",
+                            aria_expanded: preview_open(),
+                            onclick: move |_| preview_open.toggle(),
+                            if preview_open() { "Hide latest recipe" } else { "View latest recipe" }
+                        }
+                        if preview_open() {
+                            LatestRecipe { id: target.id }
+                        }
                     }
                 }
                 button { class: "recipe-control primary-button", r#type: "submit", "Save recipe" }
+            }
+        }
+    }
+}
+
+#[component]
+fn LatestRecipe(id: i64) -> Element {
+    let latest = use_server_future(move || get_recipe(id))?;
+    rsx! {
+        section { aria_label: "Latest saved recipe",
+            match latest.read().as_ref() {
+                Some(Ok(Some(recipe))) => rsx! {
+                    h2 { "{recipe.contents.title}" }
+                    super::RecipeMethod { contents: recipe.contents.clone() }
+                },
+                Some(Ok(None)) => rsx! { p { "This recipe is no longer available." } },
+                Some(Err(_)) => rsx! { p { role: "alert", "Could not load the latest recipe." } },
+                None => rsx! { p { role: "status", "Loading the latest recipe…" } },
             }
         }
     }
