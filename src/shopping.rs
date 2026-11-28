@@ -1,6 +1,6 @@
 use super::{AppView, CardHeading};
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
-use crate::ui::{FieldStyle, TextField};
+use crate::ui::{Checkbox, FieldStyle, TextField};
 use dioxus::prelude::*;
 
 #[derive(Clone, PartialEq)]
@@ -295,22 +295,15 @@ fn ShoppingCheckbox(item: ShoppingItem, mut error: Signal<String>) -> Element {
     let mut checkbox_revision = use_signal(|| 0);
     let id = item.id;
     rsx! {
-        label { class: "shopping-check",
-            for revision in [checkbox_revision()] {
-                input { key: "{revision}", r#type: "checkbox", checked: item.checked, disabled: actions.disabled(),
-                    aria_label: if item.checked { format!("Mark {} as still to get", item.name) } else { format!("Mark {} as picked up", item.name) },
-                    onchange: move |event| {
-                        let checked = event.checked();
-                        async move {
-                            error.set(String::new());
-                            if let Err(message) = actions.save(ShoppingChange::SetChecked { id, checked }).await {
-                                checkbox_revision += 1;
-                                error.set(message);
-                            } else if (actions.refresh_failed)() {
-                                checkbox_revision += 1;
-                            }
-                        }
-                    }
+        Checkbox { revision: checkbox_revision(), checked: item.checked, disabled: actions.disabled(),
+            aria_label: if item.checked { format!("Mark {} as still to get", item.name) } else { format!("Mark {} as picked up", item.name) },
+            on_change: move |checked| async move {
+                error.set(String::new());
+                if let Err(message) = actions.save(ShoppingChange::SetChecked { id, checked }).await {
+                    checkbox_revision += 1;
+                    error.set(message);
+                } else if (actions.refresh_failed)() {
+                    checkbox_revision += 1;
                 }
             }
         }

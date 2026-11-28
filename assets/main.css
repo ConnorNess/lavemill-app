@@ -321,7 +321,7 @@ svg { display: block; flex-shrink: 0; }
 .home-dashboard .card-hit-area { position: absolute; z-index: 0; inset: 0; border-radius: inherit; }
 .home-dashboard .card-hit-area:focus-visible { outline: 3px solid var(--theme-ink); outline-offset: 3px; }
 .home-dashboard .home-card-content > :not(.card-hit-area) { position: relative; z-index: 1; pointer-events: none; }
-.home-dashboard .dashboard-card :is(.task-check-target, .shopping-check, a) { pointer-events: auto; }
+.home-dashboard .dashboard-card :is(.checkbox, a) { pointer-events: auto; }
 .home-dashboard .card-heading { gap: 14px; padding: 20px 26px 10px; border-bottom: 0; }
 .home-dashboard .card-heading-copy { min-width: 0; }
 .home-dashboard .card-icon { background: transparent; color: var(--theme-ink); }
@@ -347,7 +347,7 @@ svg { display: block; flex-shrink: 0; }
 .home-dashboard .card-body { padding: 0 26px 22px; }
 .home-dashboard .card-body .list-row { padding-block: 10px; }
 @media (forced-colors: none) {
-    :is(.home-dashboard, .interior-page) :is(.task-check-target, .shopping-check) input[type="checkbox"] {
+    .checkbox-icon input[type="checkbox"] {
         appearance: none;
         display: grid;
         place-items: center;
@@ -357,10 +357,10 @@ svg { display: block; flex-shrink: 0; }
         border-radius: 1px;
         transform: rotate(45deg);
     }
-    :is(.home-dashboard, .interior-page) :is(.task-check-target, .shopping-check) input[type="checkbox"]:checked {
+    .checkbox-icon input[type="checkbox"]:checked {
         background: var(--theme-control-edge) padding-box;
     }
-    :is(.home-dashboard, .interior-page) :is(.task-check-target, .shopping-check) input[type="checkbox"]:checked::before {
+    .checkbox-icon input[type="checkbox"]:checked::before {
         content: "";
         width: 7px;
         height: 4px;
@@ -368,7 +368,7 @@ svg { display: block; flex-shrink: 0; }
         border-width: 0 0 2px 2px;
         transform: rotate(-90deg);
     }
-    :is(.home-dashboard, .interior-page) :is(.task-check-target, .shopping-check) input[type="checkbox"]:disabled { opacity: 0.55; }
+    .checkbox-icon input[type="checkbox"]:disabled { opacity: 0.55; }
 }
 .home-dashboard .card-page-link { display: none; }
 
@@ -778,7 +778,6 @@ body:has(.todos-page) { min-height: 0; }
     :is(.select-trigger, .select-options) { border: 1px solid CanvasText; clip-path: none; }
     .select-options .is-active { outline: 2px solid Highlight; outline-offset: -2px; }
 }
-.interior-page :is(.task-check-target, .shopping-check) input { accent-color: var(--theme-accent); }
 .empty-tasks { margin: 0; padding: 20px 22px; font-size: 0.875rem; color: var(--muted); }
 .editable-task { display: flex; align-items: center; gap: 12px; padding: 16px 22px 16px 12px; }
 .editable-task + .editable-task { border-top: 1px solid var(--line); }
@@ -814,8 +813,8 @@ body:has(.todos-page) { min-height: 0; }
     color: var(--theme-checkmark);
     background: var(--theme-accent);
 }
-.task-check-target { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
-.task-check-target input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent-ink); cursor: pointer; }
+.checkbox-icon { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.checkbox input { width: 20px; height: 20px; margin: 0; accent-color: var(--theme-accent); cursor: inherit; }
 .field-contents { display: contents; }
 .field-stack { display: grid; gap: 6px; }
 .text-control, select, button { font: inherit; }
@@ -1003,9 +1002,9 @@ button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16
 .recipe-shopping-ingredients { max-block-size: min(50dvh, 22rem); overflow: auto; overscroll-behavior: contain; padding: 4px; }
 .recipe-shopping-section + .recipe-shopping-section { margin-top: 12px; }
 .recipe-shopping-section h3 { margin: 0; font-size: 1rem; }
-.recipe-shopping-section label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 7px; }
-.recipe-shopping-section label + label { border-block-start: 1px solid var(--line); }
-.recipe-shopping-section input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--theme-accent); }
+.checkbox-labelled { cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 7px; }
+.recipe-shopping-section .checkbox + .checkbox { border-block-start: 1px solid var(--line); }
+.checkbox-labelled input { flex: 0 0 auto; width: 18px; height: 18px; }
 .recipe-shopping-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .recipe-shopping-actions .primary-button { margin: 0; }
 .recipe-editor { container: recipe-editor / inline-size; }
@@ -1085,8 +1084,6 @@ button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16
 .shopping-item-row + .shopping-item-row { border-top: 1px solid var(--line); }
 .shopping-item-title { display: flex; align-items: center; gap: 6px; }
 .shopping-item-row .row-note { margin-top: 0; }
-.shopping-check { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; cursor: pointer; }
-.shopping-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent-ink); cursor: pointer; }
 .secondary-button { border: 1px solid #c8dce7; background: var(--surface); color: var(--accent-ink); }
 .secondary-button:hover { background: #eef6fa; }
 .shopping-item-action {

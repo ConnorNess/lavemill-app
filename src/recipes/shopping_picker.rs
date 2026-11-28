@@ -1,6 +1,7 @@
 use super::{
     add_recipe_ingredients, AddRecipeIngredients, Ingredient, IngredientPosition, Section,
 };
+use crate::ui::{Checkbox, CheckboxStyle};
 use crate::{card_navigation::NavigationLink, AppView};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
@@ -98,18 +99,15 @@ pub(super) fn ShoppingPicker(
                                     {
                                         let position = (section_index, entry_index);
                                         rsx! {
-                                            label { key: "{entry_index}",
-                                                input {
-                                                    r#type: "checkbox",
-                                                    checked: selection.read().contains(&position),
-                                                    onchange: move |event| {
-                                                        if event.checked() {
-                                                            selection.write().insert(position);
-                                                        } else {
-                                                            selection.write().remove(&position);
-                                                        }
-                                                    },
-                                                }
+                                            Checkbox { key: "{entry_index}", style: CheckboxStyle::Labelled,
+                                                checked: selection.read().contains(&position),
+                                                on_change: move |checked| {
+                                                    if checked {
+                                                        selection.write().insert(position);
+                                                    } else {
+                                                        selection.write().remove(&position);
+                                                    }
+                                                },
                                                 span {
                                                     "{ingredient.name}"
                                                     if let Some(quantity) = &ingredient.quantity {

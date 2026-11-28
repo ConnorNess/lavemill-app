@@ -1,5 +1,5 @@
 use super::{AppView, CardHeading};
-use crate::ui::{FieldStyle, InputKind, TextArea, TextField};
+use crate::ui::{Checkbox, FieldStyle, InputKind, TextArea, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -288,15 +288,11 @@ fn TaskPreviewRow(
     rsx! {
         li { class: if completed { "list-row is-done" } else { "list-row" },
             if !guest && (task.status == "open" || completed) {
-                label { class: "task-check-target",
-                    // A keyed child lets a rejected change replace the browser's toggled input.
-                    for revision in [revision] {
-                        input { key: "{revision}", r#type: "checkbox", checked: completed,
-                            disabled: disabled || (completed && !task.can_reopen),
-                            aria_label: if completed { format!("Reopen {}", task.title) } else { format!("Complete {}", task.title) },
-                            onchange: move |event| on_toggle.call((id, event.checked())),
-                        }
-                    }
+                Checkbox {
+                    revision, checked: completed,
+                    disabled: disabled || (completed && !task.can_reopen),
+                    aria_label: if completed { format!("Reopen {}", task.title) } else { format!("Complete {}", task.title) },
+                    on_change: move |checked| on_toggle.call((id, checked)),
                 }
             }
             div { class: "row-copy",
@@ -486,13 +482,11 @@ fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
     rsx! {
         li { class: if completed { "editable-task is-done" } else { "editable-task" },
             if open || completed {
-                label { class: "task-check-target",
-                    input { r#type: "checkbox", checked: completed,
+                Checkbox { checked: completed,
                     disabled: pending() || editing_repeat() || confirming_delete() || (completed && !task.can_reopen),
                     aria_label: if completed { format!("Reopen {}", task.title) } else { format!("Complete {}", task.title) },
-                    onchange: move |event| {
-                        submit.call(if event.checked() { Change::Complete { id } } else { Change::Reopen { id } });
-                    }
+                    on_change: move |checked| {
+                        submit.call(if checked { Change::Complete { id } } else { Change::Reopen { id } });
                     }
                 }
             }
