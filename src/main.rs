@@ -35,32 +35,26 @@ mod shopping_data;
 mod shopping_storage;
 use shopping::{Shopping, ShoppingCard};
 
-#[derive(Debug, Clone, Routable, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Deserialize, serde::Serialize)]
 enum AppView {
-    #[route("/login?:error")]
-    Login { error: Option<String> },
-    #[layout(HouseholdLayout)]
-    #[route("/")]
+    Login {},
     Home {},
-    #[route("/todos")]
     Todos {},
-    #[route("/shopping")]
     Shopping {},
-    #[route("/recipes")]
     Recipes {},
-    #[route("/recipes/new")]
     NewRecipe {},
-    #[route("/recipes/:id/edit")]
-    EditRecipe { id: i64 },
-    #[route("/recipes/:id")]
-    RecipeDetail { id: i64 },
-    #[route("/calendar?:view&:date&:notice")]
+    EditRecipe {
+        id: i64,
+    },
+    RecipeDetail {
+        id: i64,
+    },
     Calendar {
         view: Option<String>,
         date: Option<String>,
+        #[serde(skip)]
         notice: Option<String>,
     },
-    #[route("/users")]
     Users {},
 }
 
@@ -79,7 +73,14 @@ impl AppView {
         match self {
             Self::Calendar { .. } => "/calendar".into(),
             Self::Login { .. } => "/login".into(),
-            _ => self.to_string(),
+            Self::Home {} => "/".into(),
+            Self::Todos {} => "/todos".into(),
+            Self::Shopping {} => "/shopping".into(),
+            Self::Users {} => "/users".into(),
+            Self::Recipes {} => "/recipes".into(),
+            Self::NewRecipe {} => "/recipes/new".into(),
+            Self::RecipeDetail { id } => format!("/recipes/{id}"),
+            Self::EditRecipe { id } => format!("/recipes/{id}/edit"),
         }
     }
 }
@@ -123,12 +124,21 @@ fn main() {
 
 #[component]
 fn App() -> Element {
-    auth::Session::provide(use_server_future(auth::current_viewer)?);
+    let session = auth::Session::provide(use_server_future(auth::current_viewer)?);
+    card_navigation::provide(session);
+    let view = match session.viewer() {
+        Some(Ok(Some(_))) => rsx! { HouseholdLayout {} },
+        Some(Ok(None)) => rsx! { Login {} },
+        Some(Err(_)) => {
+            rsx! { main { class: "dashboard", p { role: "alert", "Could not check your session. Reload to try again." } } }
+        }
+        None => rsx! { main { class: "dashboard", p { "Checking your session…" } } },
+    };
     rsx! {
         document::Link { rel: "stylesheet", href: "{FONT_ASSETS}/fonts.css" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         document::Script { src: CARD_NAVIGATION, defer: true }
-        Router::<AppView> {}
+        {view}
     }
 }
 
@@ -140,30 +150,28 @@ fn HouseholdLayout() -> Element {
     let session = use_context::<auth::Session>();
     let mut signing_out = use_signal(|| false);
     let mut sign_out_failed = use_signal(|| false);
-    let viewer = session.viewer();
-    let route = card_navigation::use_view();
-    let blocked = match viewer.as_ref() {
-        Some(Ok(Some(viewer))) => !route.allowed(viewer),
-        _ => false,
-    };
-    let navigator = use_navigator();
-    use_effect(use_reactive!(|blocked| {
-        if blocked {
-            navigator.replace(AppView::Home {});
-        }
-    }));
-    let is_admin = match viewer.as_ref() {
-        Some(Ok(Some(viewer))) => viewer.is_admin(),
-        Some(Ok(None)) => {
-            return rsx! { main { class: "dashboard", a { href: "/login", "Sign in to continue" } } }
-        }
-        Some(Err(_)) => {
-            return rsx! { main { class: "dashboard", p { role: "alert", "Could not check your session. Reload to try again." } } }
-        }
-        None => return rsx! { main { class: "dashboard", p { "Checking your session…" } } },
+    let navigator = card_navigation::use_navigation();
+    let is_admin = matches!(session.viewer(), Some(Ok(Some(viewer))) if viewer.is_admin());
+    let view = match card_navigation::use_view() {
+        AppView::Login {} | AppView::Home {} => rsx! { Home {} },
+        AppView::Todos {} => rsx! { Todos {} },
+        AppView::Shopping {} => rsx! { Shopping {} },
+        AppView::Recipes {} => rsx! { Recipes {} },
+        AppView::NewRecipe {} => rsx! { NewRecipe {} },
+        AppView::EditRecipe { id } => rsx! { EditRecipe { id } },
+        AppView::RecipeDetail { id } => rsx! { RecipeDetail { id } },
+        AppView::Calendar { view, date, notice } => rsx! { Calendar { view, date, notice } },
+        AppView::Users {} => rsx! { Users {} },
     };
     rsx! {
-        a { class: "skip-link", href: "#main", "Skip to content" }
+        button {
+            class: "skip-link app-navigation-control",
+            r#type: "button",
+            onclick: move |_| {
+                let _ = document::eval("document.getElementById('main')?.focus();");
+            },
+            "Skip to content"
+        }
         header { class: "site-header", "data-theme": theme.name(),
             div { class: "header-inner",
                 card_navigation::HomeLink {}
@@ -194,8 +202,7 @@ fn HouseholdLayout() -> Element {
                         sign_out_failed.set(false);
                         spawn(async move {
                             if matches!(auth::post_form::<String>("/auth/logout", &[]).await.as_deref(), Ok("ok")) {
-                                session.set(None);
-                                navigator.replace(AppView::Login { error: None });
+                                navigator.reset(AppView::Login {}, None).await;
                             } else {
                                 sign_out_failed.set(true);
                             }
@@ -207,9 +214,7 @@ fn HouseholdLayout() -> Element {
                 }
             }
         }
-        if !blocked {
-            Outlet::<AppView> {}
-        }
+        {view}
         if sign_out_failed() {
             p { class: "form-error", role: "alert", "Could not sign out. Please try again." }
         }

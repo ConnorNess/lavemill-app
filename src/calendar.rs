@@ -666,30 +666,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn calendar_routes_round_trip_view_date_and_oauth_notice() {
-        assert_eq!(
-            "/calendar".parse::<AppView>().unwrap(),
-            AppView::Calendar {
-                view: None,
-                date: None,
-                notice: None,
-            }
-        );
-        let route = period_route(Some("month".into()), "2026-12-31".into());
-        assert_eq!(route.to_string().parse::<AppView>().unwrap(), route);
-        assert_eq!(
-            "/calendar?notice=outlook_cancelled"
-                .parse::<AppView>()
-                .unwrap(),
-            AppView::Calendar {
-                view: None,
-                date: None,
-                notice: Some("outlook_cancelled".into())
-            }
-        );
-    }
-
-    #[test]
     fn week_grid_gives_overlapping_events_separate_lanes() {
         let event = |start, end| CalendarViewEvent {
             minutes: Some((start, end)),
@@ -735,9 +711,11 @@ fn CalendarConnection(provider: Provider, revision: u64) -> Element {
                             choices: choices.clone(),
                         }
                         ConnectButton { provider, reconnect: true }
-                        button { class: "undo-button", r#type: "button", disabled: (commands.pending)(),
-                            onclick: move |_| commands.submit.call((provider, "disconnect", Vec::new())),
-                            "Disconnect {name}"
+                        form { method: "post", onsubmit: move |event| {
+                            event.prevent_default();
+                            commands.submit.call((provider, "disconnect", Vec::new()));
+                        },
+                            button { class: "undo-button", r#type: "submit", disabled: (commands.pending)(), "Disconnect {name}" }
                         }
                     }
                 }
@@ -872,9 +850,11 @@ fn ConnectButton(provider: Provider, reconnect: bool) -> Element {
     let action = if reconnect { "Reconnect" } else { "Connect" };
     let name = provider.label();
     rsx! {
-        button { class: "primary-button", r#type: "button", disabled: (commands.pending)(),
-            onclick: move |_| commands.submit.call((provider, "connect", Vec::new())),
-            "{action} {name}"
+        form { method: "post", onsubmit: move |event| {
+            event.prevent_default();
+            commands.submit.call((provider, "connect", Vec::new()));
+        },
+            button { class: "primary-button", r#type: "submit", disabled: (commands.pending)(), "{action} {name}" }
         }
     }
 }

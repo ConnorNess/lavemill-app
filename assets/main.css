@@ -168,9 +168,10 @@ body::before {
     animation: grid-drift 6s linear infinite;
 }
 a { color: inherit; }
+.app-navigation-control { appearance: none; border: 0; background: transparent; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 svg { display: block; flex-shrink: 0; }
 :is(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 4px; border-radius: 5px; }
-.skip-link { position: absolute; top: 12px; left: 12px; z-index: 3; padding: 12px 18px; background: var(--surface); transform: translateY(-160%); }
+.skip-link { text-decoration: underline; position: absolute; top: 12px; left: 12px; z-index: 3; padding: 12px 18px; background: var(--surface); transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
 .site-header { position: relative; z-index: 2; color: var(--theme-ink); }
 .header-inner, .dashboard { --dashboard-max-width: 1328px; --dashboard-side-padding: 48px; width: min(var(--dashboard-max-width), 100%); margin-inline: auto; padding-inline: var(--dashboard-side-padding); }
@@ -199,7 +200,7 @@ svg { display: block; flex-shrink: 0; }
     inset-inline-start: calc(-1 * var(--account-reveal));
     transition: inset-inline-start 180ms ease;
 }
-.account-menu:is(.is-open, :has(a:focus-visible, .account-signout button:focus-visible)) { --account-open: 1; }
+.account-menu:is(.is-open, :has(.account-icon:focus-visible, .account-signout button:focus-visible)) { --account-open: 1; }
 .account-menu :is(.account-icon, .account-disclosure, .account-signout button) {
     display: grid;
     place-items: center;
@@ -821,7 +822,7 @@ select { appearance: none; padding-right: 34px; background-image: url("data:imag
 .task-assignee-field { flex-shrink: 0; width: 168px; }
 .task-assignee-field .select-trigger { font-size: 0.875rem; }
 .completed-assignee { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-button { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+button:where(:not(.app-navigation-control)) { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
 .undo-button { color: var(--accent-ink); background: transparent; border: 1px solid #c8dce7; font-size: 0.875rem; }
 .undo-button:hover { background: #eef6fa; }
 .add-task-panel { padding: 24px; }
@@ -837,8 +838,8 @@ button { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: point
 .calendar-toolbar { margin: 20px 0 12px; }
 .calendar-toolbar h2 { font-size: 1.25rem; }
 .calendar-nav { display: flex; flex-wrap: wrap; gap: 6px; }
-.calendar-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; text-decoration: none; }
-.calendar-page :is(.calendar-nav a, .calendar-heading .secondary-button, .calendar-settings :is(select, button)) {
+.calendar-nav button { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; text-decoration: none; }
+.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button)) {
     border: 0;
     border-radius: 0;
     color: var(--theme-ink);
@@ -851,16 +852,16 @@ button { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: point
     background: var(--theme-accent);
     font-weight: 650;
 }
-.calendar-page :is(.calendar-nav a, .calendar-heading .secondary-button, .calendar-settings button):hover:not(:disabled) {
+.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings button):hover:not(:disabled) {
     color: var(--theme-checkmark);
     background: var(--theme-accent-hover);
 }
-.calendar-page :is(.calendar-nav a, .calendar-heading .secondary-button, .calendar-settings :is(select, button)):focus-visible {
+.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button)):focus-visible {
     outline-color: currentColor;
     outline-offset: -6px;
 }
 @media (forced-colors: active) {
-    .calendar-page :is(.calendar-nav a, .calendar-heading .secondary-button, .calendar-settings :is(select, button)) {
+    .calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button)) {
         border: 1px solid currentColor;
         clip-path: none;
     }
@@ -950,7 +951,7 @@ button { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: point
 .recipe-back-link { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 8px; color: var(--accent-ink); text-underline-offset: 3px; }
 .recipe-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 14px; padding: 0; list-style: none; }
 .recipe-cards > li { min-width: 0; }
-.recipe-card { display: flex; align-items: center; height: 100%; min-height: 64px; padding: 14px 18px; border-inline-start: 3px solid var(--theme-card-highlight); color: var(--theme-ink); font: 700 1.125rem/1.4 var(--display-font); text-decoration: none; }
+.recipe-card { display: flex; align-items: center; width: 100%; text-align: start; height: 100%; min-height: 64px; padding: 14px 18px; border-inline-start: 3px solid var(--theme-card-highlight); color: var(--theme-ink); font: 700 1.125rem/1.4 var(--display-font); text-decoration: none; }
 .recipe-card.surface-panel:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
 .recipe-card.surface-panel:focus-visible { outline-offset: -5px; }
 .recipe-method { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
@@ -988,6 +989,7 @@ button { min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: point
     .recipes-page :is(.recipe-control, .recipe-field) { border: 1px solid currentColor; clip-path: none; }
 }
 .recipe-shopping-feedback p { margin: 8px 0 0; color: var(--accent-ink); font-size: 0.875rem; }
+.recipe-shopping-link { text-decoration: underline; }
 .recipe-shopping-picker, .recipe-delete-dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(16px, 3vw, 24px); color: var(--theme-ink); }
 .recipe-shopping-picker::backdrop, .recipe-delete-dialog::backdrop { background: color-mix(in srgb, var(--theme-backdrop) 58%, transparent); }
 :is(.recipe-shopping-picker, .recipe-delete-dialog) h2 { margin: 0 0 12px; padding-block-end: 8px; border-block-end: 1px solid var(--line); }

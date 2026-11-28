@@ -54,7 +54,7 @@ pub(super) fn ShoppingPicker(
             }
         }
         if feedback().is_some() {
-            NavigationLink { to: AppView::Shopping {}, anchor: true, "View shopping list" }
+            NavigationLink { class: "recipe-shopping-link", to: AppView::Shopping {}, anchor: true, "View shopping list" }
         }
         dialog { id: "recipe-shopping-picker", class: "recipe-shopping-picker surface-panel",
             aria_labelledby: "recipe-shopping-picker-title",
@@ -139,7 +139,6 @@ pub(super) fn ShoppingPicker(
                                 class: "recipe-control primary-button",
                                 onclick: move |_| {
                                     let _ = document::eval(CLOSE_PICKER);
-                                    stale.set(false);
                                     on_reload.call(());
                                 },
                                 "Reload recipe"

@@ -228,7 +228,7 @@ fn RecipeDetailContent(id: i64) -> Element {
 
 #[component]
 fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
-    let navigator = use_navigator();
+    let navigator = crate::card_navigation::use_navigation();
     let mut confirmation = use_signal(String::new);
     let mut pending = use_signal(|| false);
     let mut stale = use_signal(|| false);

@@ -32,11 +32,11 @@ pub(crate) struct Session {
 }
 
 impl Session {
-    pub(crate) fn provide(initial: Resource<Result<Option<Viewer>, ServerFnError>>) {
+    pub(crate) fn provide(initial: Resource<Result<Option<Viewer>, ServerFnError>>) -> Self {
         use_context_provider(|| Self {
             initial,
             changed: Signal::new(None),
-        });
+        })
     }
 
     pub(crate) fn viewer(self) -> Option<Result<Option<Viewer>, ServerFnError>> {
@@ -110,11 +110,10 @@ pub(crate) fn require_member() -> Result<MemberViewer, ServerFnError> {
 }
 
 #[component]
-pub fn Login(error: Option<String>) -> Element {
-    let mut error = use_signal(move || error);
+pub fn Login() -> Element {
+    let mut error = use_signal(|| None::<String>);
     let mut pending = use_signal(|| false);
-    let session = use_context::<Session>();
-    let navigator = use_navigator();
+    let navigator = crate::card_navigation::use_navigation();
     let sign_in = Callback::new(move |(guest, username, password): (bool, String, String)| {
         if pending() {
             return;
@@ -134,8 +133,7 @@ pub fn Login(error: Option<String>) -> Element {
             match result.as_deref() {
                 Ok("ok") => match current_viewer().await {
                     Ok(Some(viewer)) => {
-                        session.set(Some(viewer));
-                        navigator.replace(crate::AppView::Home {});
+                        navigator.reset(crate::AppView::Home {}, Some(viewer)).await;
                     }
                     _ => error.set(Some("unavailable".into())),
                 },
@@ -153,7 +151,7 @@ pub fn Login(error: Option<String>) -> Element {
         _ => None,
     };
     rsx! {
-        main { id: "main", class: "dashboard interior-page login-page",
+        main { id: "main", class: "dashboard interior-page login-page", tabindex: "-1", "data-navigation-page": "/login",
             document::Title { "Lavemill · Sign in" }
             div { class: "brand login-brand",
                 crate::Icon { kind: "home" }
@@ -211,11 +209,11 @@ pub mod server {
             extract::{DefaultBodyLimit, Request, State},
             http::{header, HeaderMap, HeaderValue, Method, StatusCode},
             middleware::{self, Next},
-            response::{IntoResponse, Redirect, Response},
+            response::{IntoResponse, Response},
             routing::{get, post},
             Form, Json, Router,
         },
-        DioxusRouterExt, ServeConfig,
+        DioxusRouterExt, FullstackState, ServeConfig,
     };
     use rusqlite::{params, OptionalExtension};
     use serde::Deserialize;
@@ -427,15 +425,16 @@ pub mod server {
             )
             .layer(DefaultBodyLimit::max(8 * 1024))
             .with_state(state.clone())
-            .serve_dioxus_application(ServeConfig::new(), App)
+            .register_server_functions()
+            .serve_static_assets()
+            .route("/", get(dioxus::server::render_handler))
+            .with_state(FullstackState::new(ServeConfig::new(), App))
             .layer(middleware::from_fn_with_state(state, guard)))
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum RequestKind {
-        HouseholdPage,
-        MemberPage,
-        AdminPage,
+        AppDocument,
         HouseholdApi,
         AdminApi,
         ActivityApi,
@@ -447,24 +446,17 @@ pub mod server {
 
     impl RequestKind {
         fn classify(path: &str) -> Self {
-            let page = path.trim_end_matches('/');
-            match page {
-                "/users" => return Self::AdminPage,
-                "/calendar" | "/recipes/new" => return Self::MemberPage,
-                "" | "/todos" | "/shopping" => return Self::HouseholdPage,
-                _ => {}
-            }
-            if page.starts_with("/recipes/") && page.ends_with("/edit") {
-                Self::MemberPage
-            } else if page == "/recipes" || page.starts_with("/recipes/") {
-                Self::HouseholdPage
+            if path == "/" {
+                Self::AppDocument
             } else if path.starts_with("/api/users") {
                 Self::AdminApi
             } else if path == "/api/session" {
                 Self::Session
             } else if path == "/api/activity" {
                 Self::ActivityApi
-            } else if path.starts_with("/calendar/")
+            } else if path
+                .strip_prefix("/calendar/")
+                .is_some_and(|suffix| !suffix.is_empty())
                 || path == "/api/calendar"
                 || path.starts_with("/api/calendar/")
             {
@@ -481,7 +473,7 @@ pub mod server {
                     .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'))
             }) {
                 Self::HouseholdApi
-            } else if path == "/login" || path.starts_with("/auth/") {
+            } else if path.starts_with("/auth/") {
                 Self::PublicAuth
             } else {
                 Self::Other
@@ -490,8 +482,7 @@ pub mod server {
 
         fn guest_denial(self, path: &str, method: &Method) -> Option<Response> {
             match self {
-                Self::MemberPage | Self::AdminPage => Some(Redirect::to("/").into_response()),
-                Self::HouseholdPage | Self::HouseholdApi | Self::ActivityApi | Self::Session
+                Self::AppDocument | Self::HouseholdApi | Self::ActivityApi | Self::Session
                     if matches!(*method, Method::GET | Method::HEAD)
                         && (self != Self::HouseholdApi || is_guest_read(path)) =>
                 {
@@ -541,9 +532,7 @@ pub mod server {
                             return private(response);
                         }
                     }
-                    if matches!(kind, RequestKind::AdminPage | RequestKind::AdminApi)
-                        && !viewer.is_admin()
-                    {
+                    if kind == RequestKind::AdminApi && !viewer.is_admin() {
                         return private(StatusCode::FORBIDDEN.into_response());
                     }
                     if let Viewer::Member(member) = &viewer {
@@ -560,14 +549,7 @@ pub mod server {
                         request.extensions_mut().insert(state.steam.clone());
                     }
                 }
-                None if matches!(
-                    kind,
-                    RequestKind::HouseholdPage | RequestKind::MemberPage | RequestKind::AdminPage
-                ) =>
-                {
-                    return private(Redirect::to("/login").into_response());
-                }
-                None if kind != RequestKind::Session => {
+                None if !matches!(kind, RequestKind::Session | RequestKind::AppDocument) => {
                     return private(StatusCode::UNAUTHORIZED.into_response());
                 }
                 None => {}
@@ -586,13 +568,14 @@ pub mod server {
     fn classifies_request_paths() {
         use RequestKind::*;
         for (path, expected) in [
-            ("/", HouseholdPage),
-            ("/todos/", HouseholdPage),
-            ("/shopping", HouseholdPage),
-            ("/recipes/42/edit", MemberPage),
-            ("/recipes/new", MemberPage),
-            ("/calendar/", MemberPage),
-            ("/users/", AdminPage),
+            ("/", AppDocument),
+            ("/login", Other),
+            ("/todos/", Other),
+            ("/shopping", Other),
+            ("/recipes/42/edit", Other),
+            ("/recipes/new", Other),
+            ("/calendar/", Other),
+            ("/users/", Other),
             ("/api/users/create", AdminApi),
             ("/api/users-extra", AdminApi),
             ("/api/todos", HouseholdApi),
@@ -607,7 +590,6 @@ pub mod server {
             ("/api/activity", ActivityApi),
             ("/api/session", Session),
             ("/api/session/", Other),
-            ("/login", PublicAuth),
             ("/auth/guest", PublicAuth),
             ("/auth/logout", PublicAuth),
             ("/healthz", Other),
@@ -621,10 +603,6 @@ pub mod server {
     fn guests_can_only_read_allowed_pages_and_apis() {
         for path in [
             "/",
-            "/todos",
-            "/shopping",
-            "/recipes",
-            "/recipes/42",
             "/api/session",
             "/api/todos",
             "/api/shopping",
@@ -638,12 +616,6 @@ pub mod server {
                     .is_none(),
                 "{path}"
             );
-        }
-        for path in ["/calendar", "/users", "/recipes/new", "/recipes/42/edit"] {
-            let denied = RequestKind::classify(path)
-                .guest_denial(path, &Method::GET)
-                .unwrap();
-            assert_eq!(denied.headers()[header::LOCATION], "/", "{path}");
         }
         for (method, path) in [
             (Method::POST, "/api/todos/change"),

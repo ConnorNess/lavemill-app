@@ -12,7 +12,7 @@ docker compose logs -f app
 docker compose down
 ```
 
-Use http://localhost:8080/login or http://127.0.0.1:8080/login.
+Use http://localhost:8080/ or http://127.0.0.1:8080/.
 Set `LAVEMILL_PORT` to change the port.
 The first build takes a while. Source edits reload automatically.
 To-dos use the household time zone, set with `LAVEMILL_TIME_ZONE` (default `Europe/London`).

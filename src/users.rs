@@ -585,8 +585,7 @@ fn UserDetails(#[props(default)] user: Option<User>, on_created: EventHandler<Us
 fn PasswordReset(id: i64, is_admin: bool) -> Element {
     let mut password = use_signal(String::new);
     let submission = use_form_submission();
-    let navigator = use_navigator();
-    let session = use_context::<crate::auth::Session>();
+    let navigator = crate::card_navigation::use_navigation();
     rsx! {
         form { class: "reset-form", method: "post", onmounted: move |_| submission.mounted(),
             onsubmit: move |event| {
@@ -598,8 +597,7 @@ fn PasswordReset(id: i64, is_admin: bool) -> Element {
                     if matches!(result, Ok(None)) {
                         password.set(String::new());
                         if is_admin {
-                            session.set(None);
-                            navigator.replace(crate::AppView::Login { error: None });
+                            navigator.reset(crate::AppView::Login {}, None).await;
                             return;
                         }
                     }

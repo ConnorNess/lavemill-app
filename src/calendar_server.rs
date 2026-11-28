@@ -10,7 +10,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use dioxus::server::axum::{
     extract::{Extension, Path, Query},
     http::{header, HeaderMap},
-    response::Redirect,
+    response::Html,
     Form, Json,
 };
 use ring::aead::{self, Aad, LessSafeKey, Nonce, UnboundKey};
@@ -460,7 +460,7 @@ pub async fn callback(
     Extension(session): Extension<SessionHash>,
     Extension(clients): Extension<CalendarClients>,
     Query(query): Query<Callback>,
-) -> Redirect {
+) -> Html<String> {
     let (Some(client), Some(state)) = (clients.get(provider), query.state) else {
         return calendar(provider, "failed");
     };
@@ -740,11 +740,23 @@ fn command_notice(provider: Provider, code: &str) -> Json<crate::calendar::Calen
     ))
 }
 
-fn calendar(provider: Provider, notice: &str) -> Redirect {
-    match provider {
-        Provider::Google => Redirect::to(&format!("/calendar?notice={notice}")),
-        Provider::Outlook => Redirect::to(&format!("/calendar?notice=outlook_{notice}")),
-    }
+fn calendar(provider: Provider, code: &'static str) -> Html<String> {
+    // All callers supply fixed notice codes. The callback hands off to the same tab.
+    let notice = provider.notice(code);
+    Html(format!(
+        r#"<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Return to Lavemill</title>
+<a href="/">Return to Lavemill</a>
+<script>
+try {{
+    sessionStorage.setItem("lavemill-calendar-return", JSON.stringify({{ notice: "{notice}", time: Date.now() }}));
+}} finally {{
+    location.replace("/");
+}}
+</script>"#
+    ))
 }
 
 fn is_graph_url(url: &Url) -> bool {

@@ -237,7 +237,7 @@ fn RecipeEditor(target: Option<EditTarget>, initial: Option<RecipeContents>) -> 
     let mut error = use_signal(String::new);
     let mut conflict = use_signal(|| false);
     let mut preview_open = use_signal(|| false);
-    let navigator = use_navigator();
+    let navigator = crate::card_navigation::use_navigation();
     use_effect(move || {
         if target.is_some() {
             // Server-rendered textarea value attributes do not initialize the browser value.
