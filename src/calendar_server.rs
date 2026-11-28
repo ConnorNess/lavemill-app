@@ -11,7 +11,7 @@ use dioxus::server::axum::{
     extract::{Extension, Path, Query},
     http::{header, HeaderMap},
     response::Redirect,
-    Form,
+    Form, Json,
 };
 use ring::aead::{self, Aad, LessSafeKey, Nonce, UnboundKey};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -410,16 +410,16 @@ pub async fn connect(
     Extension(session): Extension<SessionHash>,
     Extension(clients): Extension<CalendarClients>,
     headers: HeaderMap,
-) -> Redirect {
+) -> Json<crate::calendar::CalendarAction> {
     let Some(client) = clients.get(provider) else {
-        return calendar(provider, "failed");
+        return command_notice(provider, "failed");
     };
     if headers
         .get(header::ORIGIN)
         .and_then(|value| value.to_str().ok())
         != Some(client.0.origin.as_str())
     {
-        return calendar(provider, "origin");
+        return command_notice(provider, "origin");
     }
     let Ok((state, verifier)) = random_bytes::<32>().and_then(|state| {
         Ok((
@@ -427,7 +427,7 @@ pub async fn connect(
             URL_SAFE_NO_PAD.encode(random_bytes::<32>()?),
         ))
     }) else {
-        return calendar(provider, "failed");
+        return command_notice(provider, "failed");
     };
     let url = client.authorization_url(&state, &verifier);
     let saved = run_blocking(move || {
@@ -442,8 +442,8 @@ pub async fn connect(
     })
     .await;
     match saved {
-        Ok(_) => Redirect::to(url.as_str()),
-        Err(_) => calendar(provider, "failed"),
+        Ok(_) => Json(crate::calendar::CalendarAction::Authorize(url.to_string())),
+        Err(_) => command_notice(provider, "failed"),
     }
 }
 
@@ -498,12 +498,12 @@ pub async fn callback(
 pub async fn disconnect(
     Path(provider): Path<Provider>,
     Extension(viewer): Extension<MemberViewer>,
-) -> Redirect {
+) -> Json<crate::calendar::CalendarAction> {
     match run_blocking(move || remove_connection(&mut connection()?, provider.key(), viewer.id))
         .await
     {
-        Ok(()) => calendar(provider, "disconnected"),
-        Err(_) => calendar(provider, "failed"),
+        Ok(()) => command_notice(provider, "disconnected"),
+        Err(_) => command_notice(provider, "failed"),
     }
 }
 
@@ -517,26 +517,26 @@ pub async fn select(
     Extension(viewer): Extension<MemberViewer>,
     Extension(clients): Extension<CalendarClients>,
     Form(selection): Form<CalendarSelection>,
-) -> Redirect {
+) -> Json<crate::calendar::CalendarAction> {
     let (Some(client), Ok(Some(link))) = (
         clients.get(provider),
         linked_calendar(provider.key(), viewer.id).await,
     ) else {
-        return calendar(provider, "failed");
+        return command_notice(provider, "failed");
     };
     let id = selection.calendar_id;
     match client.calendar_choices(viewer.id, &link).await {
         Ok(choices) if choices.iter().any(|choice| choice.id == id) => {}
-        Err(ProviderError::Reconnect) => return calendar(provider, "reconnect"),
-        _ => return calendar(provider, "selection_failed"),
+        Err(ProviderError::Reconnect) => return command_notice(provider, "reconnect"),
+        _ => return command_notice(provider, "selection_failed"),
     }
     let user = viewer.id;
     let changed =
         run_blocking(move || save_selection(&connection()?, provider.key(), user, &link.id, &id))
             .await;
     match changed {
-        Ok(true) => calendar(provider, "selected"),
-        _ => calendar(provider, "selection_failed"),
+        Ok(true) => command_notice(provider, "selected"),
+        _ => command_notice(provider, "selection_failed"),
     }
 }
 
@@ -551,9 +551,9 @@ pub async fn share(
     Extension(viewer): Extension<MemberViewer>,
     Extension(clients): Extension<CalendarClients>,
     Form(sharing): Form<CalendarSharing>,
-) -> Redirect {
+) -> Json<crate::calendar::CalendarAction> {
     if sharing.shared && clients.get(provider).is_none() {
-        return calendar(provider, "failed");
+        return command_notice(provider, "failed");
     }
     let user = viewer.id;
     let shared = sharing.shared;
@@ -568,9 +568,9 @@ pub async fn share(
     })
     .await;
     match saved {
-        Ok(true) if shared => calendar(provider, "shared"),
-        Ok(true) => calendar(provider, "unshared"),
-        _ => calendar(provider, "selection_failed"),
+        Ok(true) if shared => command_notice(provider, "shared"),
+        Ok(true) => command_notice(provider, "unshared"),
+        _ => command_notice(provider, "selection_failed"),
     }
 }
 
@@ -732,6 +732,12 @@ fn random_bytes<const N: usize>() -> Result<[u8; N], &'static str> {
 
 fn hash(value: &str) -> [u8; 32] {
     Sha256::digest(value.as_bytes()).into()
+}
+
+fn command_notice(provider: Provider, code: &str) -> Json<crate::calendar::CalendarAction> {
+    Json(crate::calendar::CalendarAction::Notice(
+        provider.notice(code),
+    ))
 }
 
 fn calendar(provider: Provider, notice: &str) -> Redirect {
