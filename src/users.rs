@@ -1,4 +1,5 @@
 use crate::ui::{Button, ButtonStyle};
+use crate::ui::{Heading, HeadingLevel};
 use crate::ui::{InputKind, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -278,7 +279,7 @@ pub fn Users() -> Element {
     rsx! {
         main { id: "main", class: "dashboard interior-page users-page", tabindex: "-1", "data-navigation-page": "/users",
             document::Title { "Lavemill · Users" }
-            h1 { "Users" }
+            Heading { level: HeadingLevel::Page, "Users" }
             match result.as_ref() {
                 Some(Ok(accounts)) => rsx! {
                     div { class: "user-list",
@@ -319,7 +320,7 @@ pub fn Users() -> Element {
                         div { id: "users-workspace",
                             if adding() {
                                 section { class: "user-add-card add-task-panel surface-panel",
-                                    h2 { "Add user" }
+                                    Heading { "Add user" }
                                     UserDetails { on_created: move |user: User| {
                                         let id = user.id;
                                         directory.insert(user);
@@ -341,21 +342,21 @@ pub fn Users() -> Element {
                             } else if let Some(user) = accounts.iter().find(|user| Some(user.id) == selected()) {
                                 section { key: "{user.id}", class: "user-account-card add-task-panel surface-panel", aria_labelledby: "user-account-title",
                                     header { class: "users-card-heading",
-                                        h2 { id: "user-account-title", "{user.first_name} {user.last_name}" }
+                                        Heading { id: "user-account-title", "{user.first_name} {user.last_name}" }
                                         if user.is_admin { p { "Your admin account" } }
                                     }
                                     div { class: "user-account-sections",
                                         section {
-                                            h3 { "Account details" }
+                                            Heading { level: HeadingLevel::Subsection, "Account details" }
                                             UserDetails { user: user.clone(), on_created: |_| {} }
                                         }
                                         section { class: "user-profiles",
-                                            h3 { "Linked profiles" }
+                                            Heading { level: HeadingLevel::Subsection, "Linked profiles" }
                                             PlexProfileForm { id: user.id, initial: user.plex_profile_id, profiles }
                                             SteamProfileForm { id: user.id, initial: user.steam_id.clone() }
                                         }
                                         section { class: "user-password-reset",
-                                            h3 { "Reset password" }
+                                            Heading { level: HeadingLevel::Subsection, "Reset password" }
                                             PasswordReset { id: user.id, is_admin: user.is_admin }
                                         }
                                     }

@@ -1,6 +1,7 @@
-use super::{AppView, CardHeading};
+use super::AppView;
 use crate::shopping_data::{change_shopping, list_shopping, ShoppingChange, ShoppingItem};
 use crate::ui::{Button, ButtonStyle};
+use crate::ui::{CardHeading, CountBadge, Heading, HeadingLevel};
 use crate::ui::{Checkbox, FieldStyle, TextField};
 use dioxus::prelude::*;
 
@@ -91,7 +92,7 @@ pub(super) fn ShoppingCard() -> Element {
                         }
                     }
                     if items.iter().any(|item| item.checked) {
-                        h3 { class: "list-divider", "Already picked up" }
+                        Heading { level: HeadingLevel::Subsection, class: "list-divider", "Already picked up" }
                         ul { class: "item-list shopping-list",
                             for item in items.iter().filter(|item| item.checked) {
                                 PreviewRow { key: "{item.id}", item: item.clone() }
@@ -144,7 +145,7 @@ pub(super) fn Shopping() -> Element {
         document::Title { "Lavemill · Shopping List" }
         main { id: "main", class: "dashboard interior-page shopping-page", tabindex: "-1", "data-navigation-page": "/shopping",
             div { class: "shopping-heading",
-                h1 { "Shopping List" }
+                Heading { level: HeadingLevel::Page, "Shopping List" }
             }
             if refresh_failed || load_failed {
                 p { class: "form-error", role: "alert",
@@ -183,8 +184,8 @@ fn ShoppingGroup(checked: bool, items: Vec<ShoppingItem>, editing: Signal<Option
     rsx! {
         section { class: "shopping-group surface-panel", aria_label: title,
             div { class: "shopping-group-heading",
-                h2 { "{title}" }
-                span { class: "count-badge", "{items.len()}" }
+                Heading { "{title}" }
+                CountBadge { "{items.len()}" }
             }
             if items.is_empty() {
                 p { class: "shopping-empty", if checked { "No items picked up." } else { "Nothing to pick up." } }

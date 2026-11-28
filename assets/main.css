@@ -179,7 +179,8 @@ svg { display: block; flex-shrink: 0; }
 .header-tile { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 10px 14px; text-decoration: none; }
 .header-tile:focus-visible { border-radius: 0; }
 .theme-preview-tile { display: flex; }
-.brand, .home-dashboard .card-heading h2, .interior-page :is(h1, h2) { font-family: var(--display-font); font-weight: 700; }
+.heading { overflow-wrap: anywhere; }
+.brand, .home-dashboard .card-heading .heading-section, .interior-page :is(.heading-page, .heading-section) { font-family: var(--display-font); font-weight: 700; }
 .brand { font-size: 1.875rem; letter-spacing: -0.07em; }
 .recipes-link { font-size: 0.875rem; font-weight: 650; }
 .recipes-link svg { width: 20px; height: 20px; }

@@ -1,4 +1,5 @@
 use crate::ui::Button;
+use crate::ui::{Heading, HeadingLevel};
 use dioxus::prelude::*;
 #[cfg(feature = "server")]
 mod accounts;
@@ -227,7 +228,7 @@ fn Home() -> Element {
     rsx! {
         main { id: "main", class: "dashboard home-dashboard", tabindex: "-1", "data-navigation-page": "/",
             document::Title { "Lavemill · Home" }
-            h1 { class: "sr-only", "Home" }
+            Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
                     activity::ActivitySection {}
@@ -244,26 +245,6 @@ fn Home() -> Element {
                 if !guest {
                     homelab::Shortcuts {}
                 }
-            }
-        }
-    }
-}
-
-#[component]
-fn CardHeading(
-    icon: &'static str,
-    title: &'static str,
-    id: &'static str,
-    count: String,
-) -> Element {
-    rsx! {
-        div { class: "card-heading",
-            span { class: "card-icon", Icon { kind: icon } }
-            div { class: "card-heading-copy",
-                h2 { id, "{title}" }
-            }
-            if !count.is_empty() {
-                span { class: "count-badge", "{count}" }
             }
         }
     }

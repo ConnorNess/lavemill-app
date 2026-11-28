@@ -1,6 +1,7 @@
 use crate::card_navigation::{replace_page, NavigationLink};
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, TextField};
+use crate::ui::{Heading, HeadingLevel};
 use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -164,7 +165,7 @@ pub(super) fn Recipes() -> Element {
         document::Title { "Lavemill · Recipes" }
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1", "data-navigation-page": "/recipes",
             header { class: "recipe-heading",
-                h1 { "Recipes" }
+                Heading { level: HeadingLevel::Page, "Recipes" }
                 if !guest {
                     NavigationLink { class: "recipe-action recipe-control primary-button", to: AppView::NewRecipe {}, anchor: true, "Add recipe" }
                 }
@@ -203,7 +204,7 @@ fn RecipeDetailContent(id: i64) -> Element {
                 Some(Ok(Some(recipe))) => rsx! {
                     document::Title { "Lavemill · {recipe.contents.title}" }
                     header { class: "recipe-heading",
-                        h1 { "{recipe.contents.title}" }
+                        Heading { level: HeadingLevel::Page, "{recipe.contents.title}" }
                         if !guest {
                             div { class: "recipe-detail-actions",
                                 NavigationLink { class: "recipe-action recipe-control secondary-button", to: AppView::EditRecipe { id }, anchor: true,
@@ -220,7 +221,7 @@ fn RecipeDetailContent(id: i64) -> Element {
                         on_reload: move |_| detail.restart(),
                     }
                 },
-                Some(Ok(None)) => rsx! { h1 { "Recipe not found" } },
+                Some(Ok(None)) => rsx! { Heading { level: HeadingLevel::Page, "Recipe not found" } },
                 Some(Err(_)) => rsx! { p { role: "alert", "Could not load this recipe. Reload to try again." } },
                 None => rsx! { p { "Loading recipe…" } },
             }
@@ -257,7 +258,7 @@ fn DeleteRecipe(id: i64, revision: i64, title: String) -> Element {
         }
         dialog { id: "recipe-delete-dialog", class: "recipe-delete-dialog surface-panel",
             aria_labelledby: "recipe-delete-title",
-            h2 { id: "recipe-delete-title", "Delete recipe?" }
+            Heading { id: "recipe-delete-title", "Delete recipe?" }
             p { "This permanently deletes the recipe, including its ingredients and steps." }
             form {
                 onsubmit: move |event| {
@@ -325,7 +326,7 @@ fn RecipeMethod(
     rsx! {
         div { class: "recipe-method",
             section { class: "surface-panel",
-                h2 { "Ingredients" }
+                Heading { "Ingredients" }
                 if let Some((id, revision)) = shopping_target.filter(|_| contents.ingredients.iter().any(|section| !section.entries.is_empty())) {
                     shopping_picker::ShoppingPicker {
                         key: "{id}-{revision}",
@@ -337,7 +338,7 @@ fn RecipeMethod(
                 }
                 for section in &contents.ingredients {
                     div { class: if section.heading.is_some() { "recipe-subsection" },
-                        if let Some(heading) = &section.heading { h3 { "{heading}" } }
+                        if let Some(heading) = &section.heading { Heading { level: HeadingLevel::Subsection, "{heading}" } }
                         ul { class: "recipe-ingredient-list",
                             for ingredient in &section.entries {
                                 li {
@@ -352,10 +353,10 @@ fn RecipeMethod(
                 }
             }
             section { class: "surface-panel",
-                h2 { "Steps" }
+                Heading { "Steps" }
                 for (start, section) in step_numbers {
                     div { class: if section.heading.is_some() { "recipe-subsection" },
-                        if let Some(heading) = &section.heading { h3 { "{heading}" } }
+                        if let Some(heading) = &section.heading { Heading { level: HeadingLevel::Subsection, "{heading}" } }
                         ol { class: "recipe-step-list", start: start as i64,
                             for step in &section.entries {
                                 li {

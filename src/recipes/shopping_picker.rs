@@ -3,6 +3,7 @@ use super::{
 };
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{Checkbox, CheckboxStyle};
+use crate::ui::{Heading, HeadingLevel};
 use crate::{card_navigation::NavigationLink, AppView};
 use dioxus::prelude::*;
 use std::collections::BTreeSet;
@@ -59,7 +60,7 @@ pub(super) fn ShoppingPicker(
         }
         dialog { id: "recipe-shopping-picker", class: "recipe-shopping-picker surface-panel",
             aria_labelledby: "recipe-shopping-picker-title",
-            h2 { id: "recipe-shopping-picker-title", "Add to shopping list" }
+            Heading { id: "recipe-shopping-picker-title", "Add to shopping list" }
             form {
                 onsubmit: move |event| {
                     event.prevent_default();
@@ -93,7 +94,7 @@ pub(super) fn ShoppingPicker(
                         for (section_index, section) in sections.iter().enumerate() {
                             div { key: "{section_index}", class: "recipe-shopping-section",
                                 if let Some(heading) = &section.heading {
-                                    h3 { "{heading}" }
+                                    Heading { level: HeadingLevel::Subsection, "{heading}" }
                                 }
                                 for (entry_index, ingredient) in section.entries.iter().enumerate() {
                                     {

@@ -1,5 +1,6 @@
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, InputKind, TextField};
+use crate::ui::{Heading, HeadingLevel};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -160,7 +161,7 @@ pub fn Login() -> Element {
                 span { "lavemill" }
             }
             section { class: "add-task-panel surface-panel", aria_labelledby: "sign-in-heading",
-                h1 { id: "sign-in-heading", "Sign in" }
+                Heading { level: HeadingLevel::Page, id: "sign-in-heading", "Sign in" }
                 form { method: "post", onsubmit: move |event| {
                     event.prevent_default();
                     sign_in.call((false, form_field(&event, "username"), form_field(&event, "password")));

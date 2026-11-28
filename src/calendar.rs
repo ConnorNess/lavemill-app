@@ -1,5 +1,6 @@
 use crate::ui::{Button, ButtonStyle};
-use crate::{AppView, CardHeading};
+use crate::ui::{CardHeading, Heading, HeadingLevel};
+use crate::AppView;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -231,7 +232,7 @@ pub fn CalendarCard() -> Element {
                         }
                         for day in &agenda.days {
                             section { key: "{day.date}", class: "agenda-group",
-                                h3 { class: "agenda-date",
+                                Heading { level: HeadingLevel::Subsection, class: "agenda-date",
                                     "{day.label}"
                                     span { "{day.date}" }
                                 }
@@ -329,7 +330,7 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
         main { id: "main", class: "dashboard interior-page calendar-page", tabindex: "-1", "data-navigation-page": "/calendar",
             document::Title { "Lavemill - Calendar" }
             div { class: "calendar-heading",
-                h1 { "Calendar" }
+                Heading { level: HeadingLevel::Page, "Calendar" }
                 Button {
                     style: ButtonStyle::Secondary,
                     aria_expanded: manage_open(),
@@ -420,7 +421,7 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
     let view = if data.month { "month" } else { "week" };
     rsx! {
         div { class: "calendar-toolbar",
-            h2 { "{data.label}" }
+            Heading { "{data.label}" }
             div { class: "calendar-toolbar-actions",
                 nav { class: "calendar-nav", aria_label: "Calendar view",
                     crate::card_navigation::NavigationLink {
@@ -520,7 +521,7 @@ fn MonthGrid(
                 id: "calendar-day-events",
                 class: "calendar-day-details surface-panel",
                 aria_labelledby: "calendar-day-title",
-                h3 { id: "calendar-day-title", "{day.label}" }
+                Heading { level: HeadingLevel::Subsection, id: "calendar-day-title", "{day.label}" }
                 if day.events.is_empty() {
                     p { class: "row-note", "No shared events on this day." }
                 } else {
@@ -550,7 +551,7 @@ fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
                 div { class: "calendar-week-row calendar-week-head",
                     span {}
                     for day in &days {
-                        h3 {
+                        Heading { level: HeadingLevel::Subsection,
                             key: "{day.date}",
                             aria_label: "{day.label}",
                             class: if day.date == today { "calendar-today" },
@@ -698,7 +699,7 @@ fn CalendarConnection(provider: Provider, revision: u64) -> Element {
     let name = provider.label();
     rsx! {
         section { class: "add-task-panel calendar-settings surface-panel",
-            h2 { "{name}" }
+            Heading { "{name}" }
             match status.as_ref() {
                 Some(Ok(ConnectionStatus::Connected { selected, shared, choices })) => {
                     rsx! {

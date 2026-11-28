@@ -4,6 +4,7 @@ use super::{
 use crate::card_navigation::{replace_page, NavigationLink};
 use crate::ui::{Button, ButtonStyle};
 use crate::ui::{FieldStyle, TextArea, TextField};
+use crate::ui::{Heading, HeadingLevel};
 use crate::AppView;
 use dioxus::prelude::*;
 
@@ -174,7 +175,7 @@ pub(crate) fn NewRecipe() -> Element {
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/new", "data-navigation-parent": "/recipes",
             NavigationLink { class: "recipe-back-link", to: AppView::Recipes {}, "All recipes" }
-            header { class: "recipe-heading", h1 { "Add recipe" } }
+            header { class: "recipe-heading", Heading { level: HeadingLevel::Page, "Add recipe" } }
             RecipeEditor {}
         }
     }
@@ -193,7 +194,7 @@ fn EditRecipeContent(id: i64) -> Element {
         main { id: "main", class: "dashboard interior-page recipes-page", tabindex: "-1",
             "data-navigation-page": "/recipes/{id}/edit", "data-navigation-parent": "/recipes/{id}",
             NavigationLink { class: "recipe-back-link", to: AppView::RecipeDetail { id }, "Back to recipe" }
-            header { class: "recipe-heading", h1 { "Edit recipe" } }
+            header { class: "recipe-heading", Heading { level: HeadingLevel::Page, "Edit recipe" } }
             match recipe.read().as_ref() {
                 Some(Ok(Some(recipe))) => rsx! {
                     RecipeEditor { target: EditTarget { id, revision: recipe.revision }, initial: recipe.contents.clone() }
@@ -324,7 +325,7 @@ fn LatestRecipe(id: i64) -> Element {
         section { aria_label: "Latest saved recipe",
             match latest.read().as_ref() {
                 Some(Ok(Some(recipe))) => rsx! {
-                    h2 { "{recipe.contents.title}" }
+                    Heading { "{recipe.contents.title}" }
                     super::RecipeMethod { contents: recipe.contents.clone() }
                 },
                 Some(Ok(None)) => rsx! { p { "This recipe is no longer available." } },
@@ -341,7 +342,7 @@ fn EditItems(mut items: Signal<Ordered<EditorItem>>, ingredients: bool) -> Eleme
     let (heading, item_name) = item_labels(ingredients);
     rsx! {
         section { class: "recipe-editor-section surface-panel",
-            h2 { "{heading}" }
+            Heading { "{heading}" }
             for (index, &(key, ref item)) in draft.items.iter().enumerate() {
                 match item {
                     EditorItem::Entry(entry) => rsx! {

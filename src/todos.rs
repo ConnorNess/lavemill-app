@@ -1,5 +1,6 @@
-use super::{AppView, CardHeading};
+use super::AppView;
 use crate::ui::{Button, ButtonStyle};
+use crate::ui::{CardHeading, CountBadge, Heading, HeadingLevel};
 use crate::ui::{Checkbox, FieldStyle, InputKind, TextArea, TextField};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -320,7 +321,7 @@ pub(super) fn Todos() -> Element {
     rsx! {
         document::Title { "Lavemill · To-dos" }
         main { id: "main", class: "dashboard interior-page todos-page", tabindex: "-1", "data-navigation-page": "/todos",
-            div { class: "todos-heading", h1 { "To-dos" } }
+            div { class: "todos-heading", Heading { level: HeadingLevel::Page, "To-dos" } }
             match result.as_ref() {
                 Some(Ok(data)) => rsx! {
                     div { class: if guest { "todos-layout guest-list" } else { "todos-layout" },
@@ -352,8 +353,8 @@ fn TaskGroup(group: Group, tasks: Vec<Task>, members: Vec<Member>) -> Element {
     rsx! {
         section { class: "task-group surface-panel", aria_label: group.title(),
             div { class: "task-group-heading",
-                h2 { class: if group == Group::Overdue { "overdue" } else { "" }, "{group.title()}" }
-                span { class: "count-badge", "{tasks.len()}" }
+                Heading { class: if group == Group::Overdue { "overdue" } else { "" }, "{group.title()}" }
+                CountBadge { "{tasks.len()}" }
             }
             if tasks.is_empty() {
                 p { class: "empty-tasks", "No {group.title().to_lowercase()} tasks." }
@@ -802,7 +803,7 @@ fn AddTaskForm(today: String, members: Vec<Member>) -> Element {
     let selected_assignee = assignee().map(|id| id.to_string()).unwrap_or_default();
     rsx! {
         section { class: "add-task-panel surface-panel", aria_labelledby: "add-task-heading", tabindex: "0",
-            h2 { id: "add-task-heading", "Add a task" }
+            Heading { id: "add-task-heading", "Add a task" }
             form { onsubmit: move |event| {
                 event.prevent_default();
                 if pending() {
