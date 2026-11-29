@@ -1,0 +1,5 @@
+services:
+  app:
+    # The tunnel serves this instance to browsers. Release builds omit the
+    # development client that reloads the page on WebSocket reconnect.
+    command: ["dx", "serve", "--web", "--release", "--watch", "false", "--addr", "0.0.0.0", "--port", "8080", "--open", "false", "--interactive", "false", "--exit-on-error"]
