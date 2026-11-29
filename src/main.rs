@@ -87,8 +87,16 @@ impl AppView {
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+const LAYOUT_CSS: Asset = asset!("/assets/styles/layout.css");
+const LOGIN_CSS: Asset = asset!("/assets/styles/login.css");
+const USERS_CSS: Asset = asset!("/assets/styles/users.css");
+const DASHBOARD_CSS: Asset = asset!("/assets/styles/dashboard.css");
+const TODOS_CSS: Asset = asset!("/assets/styles/todos.css");
 const CALENDAR_CSS: Asset = asset!("/assets/styles/calendar.css");
-const PAGE_STYLES_CSS: Asset = asset!("/assets/styles/page-styles.css");
+const FORM_FEEDBACK_CSS: Asset = asset!("/assets/styles/form-feedback.css");
+const RECIPES_CSS: Asset = asset!("/assets/styles/recipes.css");
+const SHOPPING_CSS: Asset = asset!("/assets/styles/shopping.css");
+const RESPONSIVE_CSS: Asset = asset!("/assets/styles/responsive.css");
 const FONT_ASSETS: Asset = asset!("/assets/fonts", AssetOptions::folder());
 const CARD_NAVIGATION: Asset = asset!("/assets/card-navigation.js");
 
@@ -141,8 +149,16 @@ fn App() -> Element {
         document::Link { rel: "stylesheet", href: "{FONT_ASSETS}/fonts.css" }
         // Keep the stylesheets in cascade order.
         document::Link { rel: "stylesheet", href: MAIN_CSS }
+        document::Link { rel: "stylesheet", href: LAYOUT_CSS }
+        document::Link { rel: "stylesheet", href: LOGIN_CSS }
+        document::Link { rel: "stylesheet", href: USERS_CSS }
+        document::Link { rel: "stylesheet", href: DASHBOARD_CSS }
+        document::Link { rel: "stylesheet", href: TODOS_CSS }
         document::Link { rel: "stylesheet", href: CALENDAR_CSS }
-        document::Link { rel: "stylesheet", href: PAGE_STYLES_CSS }
+        document::Link { rel: "stylesheet", href: FORM_FEEDBACK_CSS }
+        document::Link { rel: "stylesheet", href: RECIPES_CSS }
+        document::Link { rel: "stylesheet", href: SHOPPING_CSS }
+        document::Link { rel: "stylesheet", href: RESPONSIVE_CSS }
         document::Script { src: CARD_NAVIGATION, defer: true }
         {view}
     }
