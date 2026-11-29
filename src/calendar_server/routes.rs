@@ -1,6 +1,10 @@
 use super::{
-    claim_attempt, encrypt_token, hash, linked_calendar, random_bytes, remove_connection,
-    save_connection, save_selection, set_shared, start_attempt, CalendarClients, ProviderError,
+    encrypt_token, hash, random_bytes,
+    storage::{
+        claim_attempt, linked_calendar, remove_connection, save_connection, save_selection,
+        set_shared, start_attempt,
+    },
+    CalendarClients, ProviderError,
 };
 use crate::{
     auth::{

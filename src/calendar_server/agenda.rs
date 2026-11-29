@@ -1,8 +1,7 @@
-use super::{
-    connection, database_error, run_blocking, CalendarClient, CalendarClients, Connection,
-    ProviderError, Url,
-};
+use super::{CalendarClient, CalendarClients, ProviderError, Url};
 use crate::{
+    accounts::database_error,
+    auth::server::{connection, run_blocking},
     calendar::{
         Agenda, AgendaDay, AgendaEntry, CalendarDay, CalendarViewData, CalendarViewEvent, Provider,
     },
@@ -13,6 +12,7 @@ use chrono::{
     Timelike, Utc,
 };
 use chrono_tz::Tz;
+use rusqlite::Connection;
 use serde::Deserialize;
 use std::time::Duration;
 use tokio::task::JoinSet;
@@ -782,7 +782,9 @@ mod tests {
         let shared = list_shared(&db).unwrap();
         assert_eq!(shared.len(), 1);
         assert_eq!(shared[0].id, "family");
-        assert!(super::super::set_shared(&db, "google", 1, "family", false).unwrap());
+        assert!(
+            crate::calendar_server::storage::set_shared(&db, "google", 1, "family", false).unwrap()
+        );
         assert!(list_shared(&db).unwrap().is_empty());
     }
 
