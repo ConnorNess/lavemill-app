@@ -43,6 +43,7 @@ struct RecipeContents {
 struct RecipeCard {
     id: i64,
     title: String,
+    ingredient_names: Vec<String>,
 }
 
 #[derive(Deserialize, Serialize)]
