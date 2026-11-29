@@ -87,6 +87,8 @@ impl AppView {
 }
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+const CALENDAR_CSS: Asset = asset!("/assets/styles/calendar.css");
+const PAGE_STYLES_CSS: Asset = asset!("/assets/styles/page-styles.css");
 const FONT_ASSETS: Asset = asset!("/assets/fonts", AssetOptions::folder());
 const CARD_NAVIGATION: Asset = asset!("/assets/card-navigation.js");
 
@@ -137,7 +139,10 @@ fn App() -> Element {
     };
     rsx! {
         document::Link { rel: "stylesheet", href: "{FONT_ASSETS}/fonts.css" }
+        // Keep the stylesheets in cascade order.
         document::Link { rel: "stylesheet", href: MAIN_CSS }
+        document::Link { rel: "stylesheet", href: CALENDAR_CSS }
+        document::Link { rel: "stylesheet", href: PAGE_STYLES_CSS }
         document::Script { src: CARD_NAVIGATION, defer: true }
         {view}
     }
