@@ -1,0 +1,8 @@
+.primary-button { margin-top: 16px; border: 1px solid #b6d4e4; background: var(--accent-surface); color: var(--accent-ink); font-weight: 600; }
+.primary-button:hover { background: #c9e4f3; }
+.notice { overflow-wrap: anywhere; }
+.form-error { margin: 8px 0 0; color: #9a3c2b; font-size: 0.875rem; }
+.form-feedback { margin: 8px 0 0; font-size: 0.875rem; color: var(--accent-ink); overflow-wrap: anywhere; }
+.form-feedback:empty { display: none; }
+
+.shopping-page { max-width: 920px; }

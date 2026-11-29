@@ -1,0 +1,51 @@
+
+@media (max-width: 1150px) {
+    .header-inner, .dashboard { --dashboard-side-padding: 28px; }
+    .card-heading { padding: 20px 18px; gap: 10px; }
+    .card-body { padding-inline: 18px; }
+    .card-heading-copy { min-width: 120px; }
+    .count-badge { margin-left: 50px; }
+    .dashboard-grid { gap: 16px; }
+}
+
+@media (900px <= width <= 1150px) {
+    .home-dashboard .card-heading { padding-inline: 18px; gap: 10px; }
+}
+
+@media (max-width: 899px) {
+    .dashboard-grid, .home-dashboard .dashboard-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .dashboard { --dashboard-max-width: 680px; padding-top: 36px; }
+    .home-dashboard-layout { grid-template-columns: var(--home-gutter) minmax(0, 1fr) var(--home-gutter); row-gap: 12px; }
+    .home-dashboard-content { grid-row: 2; }
+    .home-dashboard .homelab-shortcuts { grid-row: 1; grid-column: 1 / -1; width: max-content; margin-bottom: 12px; padding-bottom: 10px; }
+    .homelab-shortcut-rail { flex-direction: row; inline-size: max-content; }
+    .homelab-shortcut { margin-inline-start: calc(var(--shortcut-size) - var(--shortcut-width)); }
+    .homelab-shortcut:nth-last-child(n + 3) { flex-direction: row; margin-inline-start: 0; margin-inline-end: calc(var(--shortcut-size) - var(--shortcut-width)); }
+    .card-heading { padding: 22px; gap: 12px; }
+    .count-badge { margin-left: auto; }
+    .card-body { padding-inline: 22px; }
+    .todos-heading { margin-bottom: 12px; }
+    .todos-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
+    .todos-layout > .add-task-panel { grid-row: 1; align-self: stretch; }
+}
+
+@media (max-width: 420px) {
+    :root { --household-header-height: 80px; }
+    .header-inner, .dashboard { --dashboard-side-padding: 18px; }
+    .homelab-shortcut-rail { gap: 5px; }
+    .card-heading { padding: 18px 16px; }
+    .card-heading { gap: 9px; }
+    .card-heading-copy { min-width: 125px; }
+    .card-body { padding-inline: 16px; }
+    .card-icon { width: 34px; height: 34px; border-radius: 10px; }
+    .count-badge { font-size: 0.6875rem; padding-inline: 7px; }
+    .list-row { gap: 10px; }
+    .nav-link { padding-inline: 10px; }
+    .editable-task { flex-wrap: wrap; gap: 6px 10px; padding: 12px; }
+    .editable-task .row-copy { flex-basis: calc(100% - 56px); }
+    .task-assignee-field { margin-left: 54px; width: calc(100% - 54px); }
+    .completed-assignee { margin-left: 54px; }
+    .undo-button { margin-left: auto; }
+    .task-group-heading { padding-inline: 18px; }
+    .add-task-panel { padding: 20px; }
+}
