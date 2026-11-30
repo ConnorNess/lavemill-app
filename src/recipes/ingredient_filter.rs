@@ -1,7 +1,7 @@
 use super::RecipeCard;
 use crate::{
     card_navigation::NavigationLink,
-    ui::{Checkbox, CheckboxStyle},
+    ui::{CheckboxDropdown, CheckboxOption, Notice, NoticeKind},
     AppView,
 };
 use dioxus::prelude::*;
@@ -19,7 +19,6 @@ struct IngredientOption {
 #[component]
 pub(super) fn RecipeIngredientFilter(cards: ReadSignal<Vec<RecipeCard>>) -> Element {
     let mut selected = use_signal(BTreeSet::<String>::new);
-    let mut trigger = use_signal(|| None::<std::rc::Rc<MountedData>>);
     let ingredients = use_memo(move || {
         let mut options = BTreeMap::new();
         let recipe_keys: Vec<BTreeSet<String>> = cards
@@ -46,7 +45,6 @@ pub(super) fn RecipeIngredientFilter(cards: ReadSignal<Vec<RecipeCard>>) -> Elem
     });
     let ingredients = ingredients.read();
     let selected_keys = selected.read();
-    let selected_count = selected_keys.len();
     let cards = cards.read();
     let results: Vec<_> = cards
         .iter()
@@ -57,82 +55,35 @@ pub(super) fn RecipeIngredientFilter(cards: ReadSignal<Vec<RecipeCard>>) -> Elem
 
     rsx! {
         if !ingredients.0.is_empty() {
-            details { id: "recipe-ingredient-filter", class: "select-field recipe-ingredient-filter",
-                onfocusout: move |_| {
-                    let _ = document::eval(r#"
-                        requestAnimationFrame(() => {
-                            const filter = document.getElementById('recipe-ingredient-filter');
-                            if (filter?.open && !filter.contains(document.activeElement)) filter.open = false;
-                        });
-                    "#);
-                },
-                onkeydown: move |event| {
-                    if event.key() == Key::Escape && !event.is_composing() {
-                        let _ = document::eval(r#"
-                            const filter = document.getElementById('recipe-ingredient-filter');
-                            if (filter?.open) {
-                                filter.querySelector('summary')?.focus();
-                                filter.open = false;
-                            }
-                        "#);
+            CheckboxDropdown {
+                id: "recipe-ingredient-filter",
+                class: "recipe-ingredient-filter",
+                label: "Filter by ingredient",
+                group_label: "Ingredients",
+                clear_label: "Clear ingredients",
+                options: ingredients.0.iter().map(|(key, option)| {
+                    let count = option.recipe_count;
+                    let noun = if count == 1 { "recipe" } else { "recipes" };
+                    CheckboxOption {
+                        key: key.clone(),
+                        label: option.name.clone(),
+                        checked: selected_keys.contains(key),
+                        detail: Some(format!("{count} {noun}")),
+                    }
+                }).collect(),
+                on_change: move |(key, checked)| {
+                    if checked {
+                        selected.write().insert(key);
+                    } else {
+                        selected.write().remove(&key);
                     }
                 },
-                summary { class: "select-trigger",
-                    onmounted: move |event: MountedEvent| trigger.set(Some(event.data())),
-                    span { class: "select-label",
-                        "Filter by ingredient"
-                        if selected_count > 0 {
-                            " ({selected_count} selected)"
-                        }
-                    }
-                    span { class: "select-chevron", aria_hidden: "true", crate::Icon { kind: "chevron-down" } }
-                }
-                div { class: "select-options recipe-ingredient-panel",
-                    div { class: "recipe-ingredient-options",
-                        fieldset {
-                            legend { class: "sr-only", "Ingredients" }
-                            for (key, option) in &ingredients.0 {
-                                {
-                                    let checked = selected_keys.contains(key);
-                                    let selected_key = key.clone();
-                                    let count_label = if option.recipe_count == 1 { "recipe" } else { "recipes" };
-                                    rsx! {
-                                        Checkbox { key: "{key}", style: CheckboxStyle::Labelled, checked,
-                                            on_change: move |checked| {
-                                                if checked {
-                                                    selected.write().insert(selected_key.clone());
-                                                } else {
-                                                    selected.write().remove(&selected_key);
-                                                }
-                                            },
-                                            span { "{option.name}" }
-                                            span { class: "recipe-ingredient-count", "{option.recipe_count} {count_label}" }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    button {
-                        class: "recipe-action recipe-control", r#type: "button",
-                        disabled: selected_count == 0,
-                        onclick: move |_| {
-                            let element = trigger();
-                            spawn(async move {
-                                if let Some(element) = element {
-                                    let _ = element.set_focus(true).await;
-                                }
-                                selected.write().clear();
-                            });
-                        },
-                        "Clear ingredients"
-                    }
-                }
+                on_clear: move |_| selected.write().clear(),
             }
         }
-        div { role: "status",
+        Notice { kind: NoticeKind::Status, class: "recipe-ingredient-status",
             if results.is_empty() {
-                p { "No recipes contain all selected ingredients." }
+                "No recipes contain all selected ingredients."
             }
         }
         if !results.is_empty() {
