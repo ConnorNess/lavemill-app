@@ -21,6 +21,10 @@ struct VolumeUsage {
     percent: f64,
 }
 
+fn tebibytes(bytes: u64) -> String {
+    format!("{:.2} TiB", bytes as f64 / (1_u64 << 40) as f64)
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 struct Load {
     min1: f64,
@@ -62,18 +66,21 @@ pub(crate) struct Snapshot {
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Host {
     Mint,
+    Synology,
 }
 
 impl Host {
     fn heading(self) -> (&'static str, &'static str) {
         match self {
             Self::Mint => ("Linux Mint", "mint-stats-heading"),
+            Self::Synology => ("Synology NAS", "synology-stats-heading"),
         }
     }
 
     fn refresh_error(self) -> &'static str {
         match self {
             Self::Mint => "Could not refresh Mint stats",
+            Self::Synology => "Could not refresh NAS stats",
         }
     }
 
@@ -81,6 +88,7 @@ impl Host {
     async fn stats(self) -> Result<Option<Snapshot>, ServerFnError> {
         match self {
             Self::Mint => mint_stats().await,
+            Self::Synology => synology_stats().await,
         }
     }
 }
@@ -134,16 +142,16 @@ pub(super) fn HostPanel(host: Host) -> Element {
 
     rsx! {
         section {
-            class: "mint-panel surface-panel",
+            class: "host-stats-panel surface-panel",
             aria_labelledby: heading_id,
             crate::ui::Heading { id: heading_id, "{heading}" }
             if stale {
-                p { class: "mint-status", role: "status",
+                p { class: "host-stats-status", role: "status",
                     if snapshot.unreachable { "Glances unreachable" } else { "{host.refresh_error()}" }
                     if snapshot.refreshed.is_some() { " · Showing stale readings" }
                 }
             }
-            dl { class: "mint-readings",
+            dl { class: "host-stats-readings",
                 div {
                     dt { "CPU usage" }
                     dd { "{percentage(readings.cpu)}" }
@@ -161,7 +169,7 @@ pub(super) fn HostPanel(host: Host) -> Element {
                             }
                         }
                         dd {
-                            ul { class: "mint-load-averages",
+                            ul { class: "host-load-averages",
                                 for (window, average) in [("1 min", load.min1), ("5 min", load.min5), ("15 min", load.min15)] {
                                     li {
                                         span { "{window}" }
@@ -179,9 +187,20 @@ pub(super) fn HostPanel(host: Host) -> Element {
                     dt { "Uptime" }
                     dd { "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}" }
                 }
+                if host == Host::Synology {
+                    div { class: "host-stats-volume",
+                        dt { "Volume 1" }
+                        if let Some(volume) = &readings.volume {
+                            dd { "{tebibytes(volume.used)} used of {tebibytes(volume.size)} ({volume.percent:.1}%)" }
+                            dd { class: "host-volume-free", "{tebibytes(volume.free)} free" }
+                        } else {
+                            dd { "Unavailable" }
+                        }
+                    }
+                }
             }
             if let Some(refreshed) = &snapshot.refreshed {
-                p { class: "mint-refresh",
+                p { class: "host-stats-refresh",
                     "Last refreshed "
                     time { datetime: "{refreshed.datetime}", "{refreshed.display}" }
                 }
