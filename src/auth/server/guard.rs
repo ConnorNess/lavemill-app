@@ -120,6 +120,9 @@ pub(super) async fn guard(
                         request.extensions_mut().insert(SessionHash(token));
                     }
                     request.extensions_mut().insert(state.calendars.clone());
+                    if request.uri().path() == "/api/homelab/mint" {
+                        request.extensions_mut().insert(state.mint.clone());
+                    }
                 }
                 request.extensions_mut().insert(viewer);
                 request.extensions_mut().insert(state.tautulli.clone());
@@ -161,6 +164,7 @@ fn classifies_request_paths() {
         ("/api/shopping/change", HouseholdApi),
         ("/api/recipes/42", HouseholdApi),
         ("/api/homelab/shortcuts", HouseholdApi),
+        ("/api/homelab/mint", HouseholdApi),
         ("/api/homelab-extra/shortcuts", Other),
         ("/api/todos-extra", Other),
         ("/api/calendar/view", Calendar),
@@ -211,6 +215,7 @@ fn guests_can_only_read_allowed_pages_and_apis() {
         (Method::POST, "/calendar/outlook/share"),
         (Method::GET, "/api/users"),
         (Method::GET, "/api/homelab/shortcuts"),
+        (Method::GET, "/api/homelab/mint"),
     ] {
         let denied = RequestKind::classify(path)
             .guest_denial(path, &method)

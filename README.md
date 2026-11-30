@@ -40,6 +40,7 @@ Set values in the local `.env` or the server environment. See [.env.example](.en
 - Set `LAVEMILL_SEERR_URL`, `LAVEMILL_PLEX_URL`, `LAVEMILL_KOMGA_URL`, `LAVEMILL_FOUNDRY_URL`, or `LAVEMILL_BOOKSTACK_URL` to add Home shortcuts. Use full HTTP(S) URLs.
 - Plex activity uses `LAVEMILL_TAUTULLI_URL` and `LAVEMILL_TAUTULLI_API_KEY`. Enable Tautulli's API and use a base URL reachable from the container. Header auth needs Tautulli 2.18 or later. Assign Plex Home profiles in **Users**.
 - Steam activity uses `LAVEMILL_STEAM_API_KEY`. Add the member's SteamID64 in **Users** with their permission. Their Steam **Game details** must be public. Clear the ID to stop sharing.
+- Linux Mint stats use `LAVEMILL_GLANCES_URL`. Set it to the private Glances base URL, for example `http://192.168.178.38:61208`. From the running app container, check that `/api/4/cpu`, `/api/4/mem`, `/api/4/load`, and `/api/4/uptime` return JSON.
 
 ## Calendar OAuth
 

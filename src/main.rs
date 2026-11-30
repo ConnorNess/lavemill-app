@@ -11,6 +11,7 @@ use calendar::{Calendar, CalendarCard};
 mod calendar_server;
 mod card_navigation;
 mod homelab;
+mod mint;
 #[cfg(feature = "server")]
 mod household_time;
 mod theme;
