@@ -61,6 +61,7 @@ pub(super) fn RecipeIngredientFilter(cards: ReadSignal<Vec<RecipeCard>>) -> Elem
                 label: "Filter by ingredient",
                 group_label: "Ingredients",
                 clear_label: "Clear ingredients",
+                clear_class: "recipe-action recipe-control",
                 options: ingredients.0.iter().map(|(key, option)| {
                     let count = option.recipe_count;
                     let noun = if count == 1 { "recipe" } else { "recipes" };

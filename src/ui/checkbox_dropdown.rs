@@ -17,6 +17,7 @@ pub(crate) fn CheckboxDropdown(
     label: &'static str,
     group_label: &'static str,
     clear_label: &'static str,
+    clear_class: Option<&'static str>,
     options: Vec<CheckboxOption>,
     on_change: EventHandler<(String, bool)>,
     on_clear: EventHandler<()>,
@@ -31,6 +32,7 @@ pub(crate) fn CheckboxDropdown(
     });
     let selected_count = options.iter().filter(|option| option.checked).count();
     let extra_class = class.unwrap_or_default();
+    let clear_class = clear_class.unwrap_or_default();
 
     rsx! {
         details { id, class: "select-field checkbox-dropdown {extra_class}",
@@ -84,7 +86,7 @@ pub(crate) fn CheckboxDropdown(
                         }
                     }
                 }
-                Button { class: "checkbox-dropdown-clear", style: ButtonStyle::Secondary,
+                Button { class: "checkbox-dropdown-clear {clear_class}", style: ButtonStyle::Secondary,
                     disabled: selected_count == 0,
                     onclick: move |_| {
                         let element = trigger();

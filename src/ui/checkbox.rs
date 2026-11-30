@@ -30,6 +30,9 @@ pub(crate) fn Checkbox(
                     onchange: move |event| on_change.call(event.checked()),
                 }
             }
+            if style == CheckboxStyle::Labelled {
+                span { class: "checkbox-mark", aria_hidden: "true" }
+            }
             {children}
         }
     }
