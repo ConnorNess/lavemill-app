@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 mod editor;
 pub(super) use editor::{EditRecipe, NewRecipe};
+mod ingredient_filter;
 mod shopping_picker;
 
 #[cfg(feature = "server")]
@@ -39,10 +40,11 @@ struct RecipeContents {
     steps: Vec<Section<Step>>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, PartialEq, Serialize)]
 struct RecipeCard {
     id: i64,
     title: String,
+    ingredient_names: Vec<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -173,15 +175,7 @@ pub(super) fn Recipes() -> Element {
             }
             match recipes.read().as_ref() {
                 Some(Ok(cards)) if cards.is_empty() => rsx! { p { "No recipes yet." } },
-                Some(Ok(cards)) => rsx! {
-                    ul { class: "recipe-cards",
-                        for card in cards {
-                            li { key: "{card.id}",
-                                NavigationLink { class: "recipe-card", surface: true, to: AppView::RecipeDetail { id: card.id }, anchor: true, "{card.title}" }
-                            }
-                        }
-                    }
-                },
+                Some(Ok(cards)) => rsx! { ingredient_filter::RecipeIngredientFilter { cards: cards.clone() } },
                 Some(Err(_)) => rsx! { Notice { kind: NoticeKind::Alert, "Could not load recipes. Reload to try again." } },
                 None => rsx! { p { "Loading recipes…" } },
             }

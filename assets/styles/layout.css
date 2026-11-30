@@ -172,6 +172,38 @@
 :is(.home-dashboard, .interior-page) .count-badge::after { inset-inline-end: 0; border-inline-end-width: 1px; }
 .home-dashboard .card-body { padding: 0 26px 22px; }
 .home-dashboard .card-body .list-row { padding-block: 10px; }
+.checkbox-icon { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.checkbox-labelled { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding-block: 7px; cursor: pointer; }
+.checkbox input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--theme-accent); cursor: inherit; }
+.checkbox input[type="checkbox"]:focus-visible { outline-color: var(--theme-ink); outline-offset: 3px; }
+.checkbox-labelled > input[type="checkbox"] { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.checkbox-mark {
+    --checkbox-edge: var(--theme-control-edge);
+    --checkbox-tick: var(--theme-checkmark);
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--checkbox-edge);
+    border-radius: 1px;
+    transform: rotate(45deg);
+}
+.checkbox-labelled > input:checked ~ .checkbox-mark { background: var(--checkbox-edge) padding-box; }
+.checkbox-labelled > input:focus-visible ~ .checkbox-mark { outline: 3px solid var(--theme-ink); outline-offset: 3px; }
+.checkbox-labelled > input:disabled ~ .checkbox-mark { opacity: 0.55; }
+@media (forced-colors: active) {
+    .checkbox-mark { --checkbox-edge: CanvasText; --checkbox-tick: Canvas; forced-color-adjust: none; }
+    .checkbox-labelled > input:focus-visible ~ .checkbox-mark { outline-color: Highlight; }
+}
+.checkbox-labelled > input:checked ~ .checkbox-mark::before {
+    content: "";
+    width: 7px;
+    height: 4px;
+    border: solid var(--checkbox-tick);
+    border-width: 0 0 2px 2px;
+    transform: rotate(-90deg);
+}
 @media (forced-colors: none) {
     .checkbox-icon input[type="checkbox"] {
         appearance: none;

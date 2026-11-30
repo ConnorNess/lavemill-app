@@ -5,15 +5,29 @@ use super::{
 use rusqlite::{params, Connection, OptionalExtension, Result, Row, TransactionBehavior};
 
 pub(super) fn list(db: &Connection) -> Result<Vec<RecipeCard>> {
-    let mut query =
-        db.prepare("SELECT id, title FROM recipes ORDER BY title COLLATE NOCASE, id")?;
-    let cards = query.query_map([], |row| {
-        Ok(RecipeCard {
-            id: row.get(0)?,
-            title: row.get(1)?,
-        })
-    })?;
-    cards.collect()
+    let mut query = db.prepare(
+        "SELECT r.id, r.title, i.name
+         FROM recipes AS r
+         LEFT JOIN recipe_ingredient_sections AS s ON s.recipe_id = r.id
+         LEFT JOIN recipe_ingredients AS i ON i.section_id = s.id
+         ORDER BY r.title COLLATE NOCASE, r.id, s.position, i.position",
+    )?;
+    let mut rows = query.query([])?;
+    let mut cards: Vec<RecipeCard> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let id = row.get(0)?;
+        if cards.last().is_none_or(|card| card.id != id) {
+            cards.push(RecipeCard {
+                id,
+                title: row.get(1)?,
+                ingredient_names: Vec::new(),
+            });
+        }
+        if let Some(name) = row.get::<_, Option<String>>(2)? {
+            cards.last_mut().unwrap().ingredient_names.push(name);
+        }
+    }
+    Ok(cards)
 }
 
 pub(super) fn get(db: &mut Connection, id: i64) -> Result<Option<Recipe>> {
@@ -562,6 +576,8 @@ mod tests {
         .unwrap();
         let cards = list(&db).unwrap();
         assert_eq!(cards.iter().map(|card| card.id).collect::<Vec<_>>(), [2, 1]);
+        assert!(cards[0].ingredient_names.is_empty());
+        assert_eq!(cards[1].ingredient_names, ["Bread", "Oil", "Jam"]);
         assert!(get(&mut db, 9).unwrap().is_none());
         let recipe = get(&mut db, 1).unwrap().unwrap().contents;
         assert_eq!(recipe.ingredients[1].heading.as_deref(), Some("Topping"));
