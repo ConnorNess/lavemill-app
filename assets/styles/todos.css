@@ -125,8 +125,6 @@ body:has(.todos-page) { min-height: 0; }
     color: var(--theme-checkmark);
     background: var(--theme-accent);
 }
-.checkbox-icon { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
-.checkbox input { width: 20px; height: 20px; margin: 0; accent-color: var(--theme-accent); cursor: inherit; }
 .field-contents { display: contents; }
 .field-stack { display: grid; gap: 6px; }
 .text-control, :where(.ui-button, .select-trigger) { font: inherit; }
