@@ -11,9 +11,9 @@ use calendar::{Calendar, CalendarCard};
 mod calendar_server;
 mod card_navigation;
 mod homelab;
-mod mint;
 #[cfg(feature = "server")]
 mod household_time;
+mod mint;
 mod theme;
 mod ui;
 mod users;
@@ -252,7 +252,12 @@ fn Home() -> Element {
             Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
-                    activity::ActivitySection {}
+                    div { class: "home-overview",
+                        activity::ActivitySection {}
+                        if !guest {
+                            mint::MintPanel {}
+                        }
+                    }
                     div { class: "dashboard-grid",
                         TasksCard {}
                         ShoppingCard {}
