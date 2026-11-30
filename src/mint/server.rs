@@ -188,7 +188,7 @@ mod tests {
                 let body = match path {
                     "/api/4/cpu" => r#"{"total":14.5,"cpucore":8}"#,
                     "/api/4/mem" => r#"{"percent":17.5}"#,
-                    "/api/4/load" => r#"{"min1":0.5,"min5":1.25,"min15":1.75}"#,
+                    "/api/4/load" => r#"{"min1":0.11,"min5":1.25,"min15":9.0,"cpucore":8}"#,
                     "/api/4/uptime" => "invalid JSON",
                     _ => panic!("unexpected path {path}"),
                 };
@@ -204,7 +204,10 @@ mod tests {
         fixture.join().unwrap();
         assert_eq!(current.readings.cpu, Some(14.5));
         assert_eq!(current.readings.memory, Some(17.5));
-        assert_eq!(current.readings.load.as_ref().unwrap().min5, 1.25);
+        let load = current.readings.load.as_ref().unwrap();
+        assert_eq!(load.capacity(), Some(8));
+        assert_eq!(load.display_average(load.min1), "0.11 (1.4%)");
+        assert_eq!(load.display_average(load.min15), "9.00 (112.5%)");
         assert!(current.readings.uptime.is_none());
         assert!(!connection.snapshot().await.unreachable);
         connection.cache.lock().await.as_mut().unwrap().0 -= CACHE_TTL;

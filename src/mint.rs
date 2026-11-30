@@ -17,6 +17,24 @@ struct Load {
     min1: f64,
     min5: f64,
     min15: f64,
+    #[serde(rename = "cpucore")]
+    logical_cpus: Option<u32>,
+}
+
+impl Load {
+    fn capacity(&self) -> Option<u32> {
+        self.logical_cpus.filter(|&count| count > 0)
+    }
+
+    fn display_average(&self, average: f64) -> String {
+        match self.capacity() {
+            Some(cpus) => {
+                let percent = average / f64::from(cpus) * 100.0;
+                format!("{average:.2} ({percent:.1}%)")
+            }
+            None => format!("{average:.2}"),
+        }
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -100,13 +118,26 @@ pub(super) fn MintPanel() -> Element {
                     dd { "{percentage(readings.memory)}" }
                 }
                 div {
-                    dt { "Load (1 / 5 / 15 min)" }
-                    dd {
-                        if let Some(load) = &readings.load {
-                            "{load.min1:.2} / {load.min5:.2} / {load.min15:.2}"
-                        } else {
-                            "Unavailable"
+                    if let Some(load) = &readings.load {
+                        dt {
+                            "Load"
+                            if let Some(cpus) = load.capacity() {
+                                " (out of {cpus})"
+                            }
                         }
+                        dd {
+                            ul { class: "mint-load-averages",
+                                for (window, average) in [("1 min", load.min1), ("5 min", load.min5), ("15 min", load.min15)] {
+                                    li {
+                                        span { "{window}" }
+                                        span { "{load.display_average(average)}" }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        dt { "Load" }
+                        dd { "Unavailable" }
                     }
                 }
                 div {
