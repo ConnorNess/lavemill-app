@@ -11,9 +11,9 @@ use calendar::{Calendar, CalendarCard};
 mod calendar_server;
 mod card_navigation;
 mod homelab;
+mod host_stats;
 #[cfg(feature = "server")]
 mod household_time;
-mod mint;
 mod theme;
 mod ui;
 mod users;
@@ -255,7 +255,7 @@ fn Home() -> Element {
                     div { class: "home-overview",
                         activity::ActivitySection {}
                         if !guest {
-                            mint::MintPanel {}
+                            host_stats::HostPanel { host: host_stats::Host::Mint }
                         }
                     }
                     div { class: "dashboard-grid",

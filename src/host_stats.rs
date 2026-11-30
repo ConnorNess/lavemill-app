@@ -50,6 +50,32 @@ pub(crate) struct Snapshot {
     unreachable: bool,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Host {
+    Mint,
+}
+
+impl Host {
+    fn heading(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Mint => ("Linux Mint", "mint-stats-heading"),
+        }
+    }
+
+    fn refresh_error(self) -> &'static str {
+        match self {
+            Self::Mint => "Could not refresh Mint stats",
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    async fn stats(self) -> Result<Option<Snapshot>, ServerFnError> {
+        match self {
+            Self::Mint => mint_stats().await,
+        }
+    }
+}
+
 #[get("/api/homelab/mint")]
 async fn mint_stats() -> Result<Option<Snapshot>, ServerFnError> {
     crate::auth::require_member()?;
@@ -62,7 +88,7 @@ async fn mint_stats() -> Result<Option<Snapshot>, ServerFnError> {
 }
 
 #[component]
-pub(super) fn MintPanel() -> Element {
+pub(super) fn HostPanel(host: Host) -> Element {
     let snapshot = use_signal(|| None::<Snapshot>);
     let refresh_failed = use_signal(|| false);
     #[cfg(target_arch = "wasm32")]
@@ -71,7 +97,7 @@ pub(super) fn MintPanel() -> Element {
         let mut refresh_failed = refresh_failed;
         async move {
             loop {
-                match mint_stats().await {
+                match host.stats().await {
                     Ok(Some(current)) => {
                         snapshot.set(Some(current));
                         refresh_failed.set(false);
@@ -93,6 +119,7 @@ pub(super) fn MintPanel() -> Element {
     };
     let stale = snapshot.unreachable || refresh_failed();
     let readings = &snapshot.readings;
+    let (heading, heading_id) = host.heading();
     let percentage = |value: Option<f64>| {
         value.map_or_else(|| "Unavailable".into(), |value| format!("{value:.1}%"))
     };
@@ -100,11 +127,11 @@ pub(super) fn MintPanel() -> Element {
     rsx! {
         section {
             class: "mint-panel surface-panel",
-            aria_labelledby: "mint-stats-heading",
-            crate::ui::Heading { id: "mint-stats-heading", "Linux Mint" }
+            aria_labelledby: heading_id,
+            crate::ui::Heading { id: heading_id, "{heading}" }
             if stale {
                 p { class: "mint-status", role: "status",
-                    if snapshot.unreachable { "Glances unreachable" } else { "Could not refresh Mint stats" }
+                    if snapshot.unreachable { "Glances unreachable" } else { "{host.refresh_error()}" }
                     if snapshot.refreshed.is_some() { " · Showing stale readings" }
                 }
             }

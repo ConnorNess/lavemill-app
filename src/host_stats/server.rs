@@ -33,8 +33,8 @@ struct Memory {
 }
 
 impl Glances {
-    pub(crate) fn configured() -> Self {
-        let setting = std::env::var("LAVEMILL_GLANCES_URL").unwrap_or_default();
+    pub(crate) fn configured(variable: &str) -> Self {
+        let setting = std::env::var(variable).unwrap_or_default();
         let base = setting.trim();
         if base.is_empty() {
             return Self::Unconfigured;
@@ -42,7 +42,7 @@ impl Glances {
         match Connection::new(base) {
             Some(connection) => Self::Connected(Arc::new(connection)),
             None => {
-                eprintln!("Check the LAVEMILL_GLANCES_URL configuration.");
+                eprintln!("Check the {variable} configuration.");
                 Self::Invalid
             }
         }

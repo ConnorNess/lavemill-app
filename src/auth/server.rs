@@ -41,7 +41,7 @@ struct AuthState {
     verification_slots: Arc<Semaphore>,
     calendars: crate::calendar_server::CalendarClients,
     tautulli: crate::tautulli::Tautulli,
-    mint: crate::mint::server::Glances,
+    mint: crate::host_stats::server::Glances,
     steam: crate::steam::Steam,
 }
 
@@ -117,7 +117,7 @@ impl AuthState {
         Ok(Self {
             calendars: crate::calendar_server::CalendarClients::configured(&origin)?,
             tautulli: crate::tautulli::Tautulli::configured(),
-            mint: crate::mint::server::Glances::configured(),
+            mint: crate::host_stats::server::Glances::configured("LAVEMILL_GLANCES_URL"),
             steam: crate::steam::Steam::configured(),
             origin,
             dev_port: url.port_or_known_default().filter(|_| !secure),
