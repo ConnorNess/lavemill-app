@@ -10,6 +10,15 @@ pub(crate) struct Readings {
     memory: Option<f64>,
     load: Option<Load>,
     uptime: Option<String>,
+    volume: Option<VolumeUsage>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+struct VolumeUsage {
+    size: u64,
+    used: u64,
+    free: u64,
+    percent: f64,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -78,13 +87,12 @@ impl Host {
 
 #[get("/api/homelab/mint")]
 async fn mint_stats() -> Result<Option<Snapshot>, ServerFnError> {
-    crate::auth::require_member()?;
-    let client = dioxus::fullstack::FullstackContext::current()
-        .and_then(|context| context.extension::<server::Glances>());
-    match client {
-        Some(client) => Ok(client.snapshot().await),
-        None => Ok(None),
-    }
+    server::member_snapshot().await
+}
+
+#[get("/api/homelab/synology")]
+async fn synology_stats() -> Result<Option<Snapshot>, ServerFnError> {
+    server::member_snapshot().await
 }
 
 #[component]
