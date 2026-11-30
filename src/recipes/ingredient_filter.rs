@@ -19,6 +19,7 @@ struct IngredientOption {
 #[component]
 pub(super) fn RecipeIngredientFilter(cards: ReadSignal<Vec<RecipeCard>>) -> Element {
     let mut selected = use_signal(BTreeSet::<String>::new);
+    let mut trigger = use_signal(|| None::<std::rc::Rc<MountedData>>);
     let ingredients = use_memo(move || {
         let mut options = BTreeMap::new();
         let recipe_keys: Vec<BTreeSet<String>> = cards
@@ -56,32 +57,57 @@ pub(super) fn RecipeIngredientFilter(cards: ReadSignal<Vec<RecipeCard>>) -> Elem
 
     rsx! {
         if !ingredients.0.is_empty() {
-            details { class: "recipe-ingredient-filter",
-                summary { class: "recipe-control",
-                    "Filter by ingredient"
-                    if selected_count > 0 {
-                        " ({selected_count} selected)"
+            details { id: "recipe-ingredient-filter", class: "select-field recipe-ingredient-filter",
+                onfocusout: move |_| {
+                    let _ = document::eval(r#"
+                        requestAnimationFrame(() => {
+                            const filter = document.getElementById('recipe-ingredient-filter');
+                            if (filter?.open && !filter.contains(document.activeElement)) filter.open = false;
+                        });
+                    "#);
+                },
+                onkeydown: move |event| {
+                    if event.key() == Key::Escape && !event.is_composing() {
+                        let _ = document::eval(r#"
+                            const filter = document.getElementById('recipe-ingredient-filter');
+                            if (filter?.open) {
+                                filter.querySelector('summary')?.focus();
+                                filter.open = false;
+                            }
+                        "#);
                     }
+                },
+                summary { class: "select-trigger",
+                    onmounted: move |event: MountedEvent| trigger.set(Some(event.data())),
+                    span { class: "select-label",
+                        "Filter by ingredient"
+                        if selected_count > 0 {
+                            " ({selected_count} selected)"
+                        }
+                    }
+                    span { class: "select-chevron", aria_hidden: "true", crate::Icon { kind: "chevron-down" } }
                 }
-                fieldset {
-                    legend { class: "sr-only", "Ingredients" }
+                div { class: "select-options recipe-ingredient-panel",
                     div { class: "recipe-ingredient-options",
-                        for (key, option) in &ingredients.0 {
-                            {
-                                let checked = selected_keys.contains(key);
-                                let selected_key = key.clone();
-                                let count_label = if option.recipe_count == 1 { "recipe" } else { "recipes" };
-                                rsx! {
-                                    Checkbox { key: "{key}", style: CheckboxStyle::Labelled, checked,
-                                        on_change: move |checked| {
-                                            if checked {
-                                                selected.write().insert(selected_key.clone());
-                                            } else {
-                                                selected.write().remove(&selected_key);
-                                            }
-                                        },
-                                        span { "{option.name}" }
-                                        span { class: "recipe-ingredient-count", "{option.recipe_count} {count_label}" }
+                        fieldset {
+                            legend { class: "sr-only", "Ingredients" }
+                            for (key, option) in &ingredients.0 {
+                                {
+                                    let checked = selected_keys.contains(key);
+                                    let selected_key = key.clone();
+                                    let count_label = if option.recipe_count == 1 { "recipe" } else { "recipes" };
+                                    rsx! {
+                                        Checkbox { key: "{key}", style: CheckboxStyle::Labelled, checked,
+                                            on_change: move |checked| {
+                                                if checked {
+                                                    selected.write().insert(selected_key.clone());
+                                                } else {
+                                                    selected.write().remove(&selected_key);
+                                                }
+                                            },
+                                            span { "{option.name}" }
+                                            span { class: "recipe-ingredient-count", "{option.recipe_count} {count_label}" }
+                                        }
                                     }
                                 }
                             }
@@ -90,7 +116,15 @@ pub(super) fn RecipeIngredientFilter(cards: ReadSignal<Vec<RecipeCard>>) -> Elem
                     button {
                         class: "recipe-action recipe-control", r#type: "button",
                         disabled: selected_count == 0,
-                        onclick: move |_| selected.write().clear(),
+                        onclick: move |_| {
+                            let element = trigger();
+                            spawn(async move {
+                                if let Some(element) = element {
+                                    let _ = element.set_focus(true).await;
+                                }
+                                selected.write().clear();
+                            });
+                        },
                         "Clear ingredients"
                     }
                 }
