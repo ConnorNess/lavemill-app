@@ -30,6 +30,27 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 .count-badge { padding: 4px 9px; border-radius: 7px; background: #eef6fa; color: var(--accent-ink); font-size: 0.75rem; font-weight: 600; }
 .card-body { padding: 6px 22px 18px; flex: 1; }
 .activity-section { min-width: 0; margin-bottom: 24px; }
+.home-overview:not(:has(.host-stats-panel)) { display: contents; }
+.home-overview:has(.host-stats-panel) { display: grid; align-items: start; gap: 14px; margin-bottom: 24px; }
+.home-overview:has(.host-stats-panel) .activity-section { margin-bottom: 0; }
+.home-host-stats { display: grid; gap: 14px; min-width: 0; }
+.home-host-stats:not(:has(.host-stats-panel)) { display: none; }
+.host-stats-panel { min-width: 0; padding: 14px 16px; color: var(--theme-ink); }
+.host-stats-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 10px 0 0; }
+.host-stats-readings > div { min-width: 0; padding-top: 5px; border-top: 1px solid var(--panel-shade); }
+.host-stats-readings dt, .host-stats-refresh, .host-stats-status { font-size: 0.8125rem; }
+.host-stats-readings dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.host-stats-volume { grid-column: 1 / -1; }
+.host-stats-volume .host-volume-free { font-size: 0.8125rem; font-weight: 400; }
+.host-load-averages { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.host-load-averages li { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.host-load-averages li > span:first-child { min-width: 3.1em; font-size: 0.8125rem; font-weight: 400; }
+.host-stats-refresh, .host-stats-status { margin: 8px 0 0; }
+@media (min-width: 900px) {
+    .home-overview:has(.host-stats-panel) { grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); flex-shrink: 0; }
+    .home-dashboard-content:has(.host-stats-panel) { overflow-y: auto; }
+    .home-overview:has(.host-stats-panel) .activity-section { max-height: max(10rem, 45dvh); }
+}
 .activity-placeholder {
     display: grid;
     place-items: center;
@@ -60,7 +81,7 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     .home-dashboard .activity-list { overflow-y: auto; }
     .home-dashboard .activity-list:focus-visible { outline: 3px solid var(--theme-accent); outline-offset: 2px; }
     .home-dashboard .dashboard-grid { flex-shrink: 0; max-height: min(var(--home-card-max-height), 100%); grid-template-rows: minmax(0, 1fr); }
-    .home-dashboard .activity-section + .dashboard-grid { max-height: min(var(--home-card-max-height), calc(100% - min(7rem, 45%))); }
+    .home-dashboard :is(.activity-section, .home-overview) + .dashboard-grid { max-height: min(var(--home-card-max-height), calc(100% - min(7rem, 45%))); }
     .home-dashboard .dashboard-card { overflow-y: auto; }
     .home-dashboard .card-heading { flex-shrink: 0; }
 }

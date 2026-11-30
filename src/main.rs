@@ -11,6 +11,7 @@ use calendar::{Calendar, CalendarCard};
 mod calendar_server;
 mod card_navigation;
 mod homelab;
+mod host_stats;
 #[cfg(feature = "server")]
 mod household_time;
 mod theme;
@@ -251,7 +252,15 @@ fn Home() -> Element {
             Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
-                    activity::ActivitySection {}
+                    div { class: "home-overview",
+                        activity::ActivitySection {}
+                        if !guest {
+                            div { class: "home-host-stats",
+                                host_stats::HostPanel { host: host_stats::Host::Mint }
+                                host_stats::HostPanel { host: host_stats::Host::Synology }
+                            }
+                        }
+                    }
                     div { class: "dashboard-grid",
                         TasksCard {}
                         ShoppingCard {}
