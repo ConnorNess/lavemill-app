@@ -170,7 +170,7 @@ async fn provider_status(provider: Provider) -> Result<ConnectionStatus, ServerF
 #[get("/api/calendar/agenda")]
 async fn shared_agenda() -> Result<Option<Agenda>, ServerFnError> {
     let (_, clients) = calendar_context()?;
-    clients.weekly_agenda().await.map_err(ServerFnError::new)
+    clients.today_agenda().await.map_err(ServerFnError::new)
 }
 
 #[cfg(feature = "server")]
@@ -231,7 +231,7 @@ fn CalendarCardPreview() -> Element {
             icon: "calendar",
             title: "Shared Calendar",
             id: "calendar-title",
-            count: if agenda.is_some() { "This week" } else { "" },
+            count: if agenda.is_some() { "Today" } else { "" },
         }
         div { class: "card-body agenda",
             match agenda.as_ref() {
@@ -250,7 +250,7 @@ fn CalendarCardPreview() -> Element {
                             "Connect a calendar"
                         }
                     } else if agenda.days.is_empty() && !agenda.incomplete {
-                        p { "No shared events this week." }
+                        p { "No shared events today." }
                     }
                     for day in &agenda.days {
                         section { key: "{day.date}", class: "agenda-group",

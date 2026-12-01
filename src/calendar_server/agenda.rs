@@ -86,13 +86,13 @@ impl CalendarClients {
         self.google.is_some() || self.outlook.is_some()
     }
 
-    pub async fn weekly_agenda(&self) -> Result<Option<Agenda>, &'static str> {
+    pub async fn today_agenda(&self) -> Result<Option<Agenda>, &'static str> {
         if !self.has_calendar_provider() {
             return Ok(None);
         }
         let zone = household_time::time_zone()?;
-        let week = DateRange::week(zone, Utc::now().with_timezone(&zone).date_naive());
-        Ok(Some(self.shared_events(week).await?.agenda(week)))
+        let today = DateRange::day(zone, Utc::now().with_timezone(&zone).date_naive());
+        Ok(Some(self.shared_events(today).await?.agenda(today)))
     }
 
     pub async fn calendar_view(
@@ -162,16 +162,16 @@ impl CalendarClients {
 }
 
 impl SharedEvents {
-    fn agenda(self, week: DateRange) -> Agenda {
+    fn agenda(self, range: DateRange) -> Agenda {
         let entries = self
             .events
             .into_iter()
-            .filter_map(|event| week.agenda_entry(event))
+            .filter_map(|event| range.agenda_entry(event))
             .collect();
         Agenda {
             has_shared_calendars: self.has_shared_calendars,
             incomplete: self.incomplete,
-            days: week.group_entries(entries),
+            days: range.group_entries(entries),
         }
     }
 }
@@ -200,11 +200,11 @@ fn collect_shared_events(
 
 #[cfg(test)]
 fn assemble_agenda(
-    week: DateRange,
+    range: DateRange,
     current: Vec<SharedCalendar>,
     results: Vec<(SharedCalendar, Result<Vec<CalendarEvent>, ProviderError>)>,
 ) -> Agenda {
-    collect_shared_events(current, results).agenda(week)
+    collect_shared_events(current, results).agenda(range)
 }
 
 impl CalendarClient {
@@ -468,14 +468,12 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
 }
 
 impl DateRange {
-    fn week(zone: Tz, today: NaiveDate) -> Self {
-        let first = today - Days::new(today.weekday().num_days_from_monday().into());
-        let until = first + Days::new(7);
+    fn day(zone: Tz, today: NaiveDate) -> Self {
         Self {
             zone,
             today,
-            first,
-            until,
+            first: today,
+            until: today + Days::new(1),
         }
     }
 
@@ -634,43 +632,49 @@ mod tests {
     }
 
     #[test]
-    fn agenda_redacts_private_titles_and_respects_week_boundaries_and_dst() {
-        let week = DateRange::week(chrono_tz::Europe::London, date("2026-03-29"));
-        let (start, end) = week.bounds().unwrap();
-        assert_eq!(start.to_rfc3339(), "2026-03-23T00:00:00+00:00");
+    fn home_agenda_includes_events_overlapping_today_across_dst() {
+        let today = DateRange::day(chrono_tz::Europe::London, date("2026-03-29"));
+        let (start, end) = today.bounds().unwrap();
+        assert_eq!(start.to_rfc3339(), "2026-03-29T00:00:00+00:00");
         assert_eq!(end.to_rfc3339(), "2026-03-30T00:00:00+01:00");
 
         let mut private = event("2026-03-29T10:30:00Z", "2026-03-29T11:30:00Z", false);
         private.visibility = Some("private".into());
-        let private = week.agenda_entry(private).unwrap();
-        assert_eq!(private.entry.title, "Busy");
-        assert_eq!(private.entry.when, "11:30–12:30");
-
-        let all_day = week
-            .agenda_entry(event("2026-03-29", "2026-03-31", true))
-            .unwrap();
-        assert_eq!(all_day.day, date("2026-03-29"));
-        assert_eq!(all_day.entry.when, "All day through 30 Mar");
-        let days = week.group_entries(vec![private, all_day]);
-        assert_eq!(days[0].label, "Today");
-        assert_eq!(days[0].entries[0].title, "Family event");
-        assert_eq!(days[0].entries[1].title, "Busy");
-
         let mut cancelled = event("2026-03-29", "2026-03-30", true);
         cancelled.status = Some("cancelled".into());
-        assert!(week.agenda_entry(cancelled).is_none());
-        assert!(week
-            .agenda_entry(event("2026-03-22", "2026-03-23", true))
-            .is_none());
-        assert!(week
-            .agenda_entry(event("2026-03-30", "2026-03-31", true))
-            .is_none());
-        assert!(week
-            .agenda_entry(event("2026-03-29T23:30:00Z", "2026-03-30T01:00:00Z", false))
-            .is_none());
-        assert!(week
-            .agenda_entry(event("2026-03-22T23:30:00Z", "2026-03-23T00:00:00Z", false))
-            .is_none());
+        let agenda = SharedEvents {
+            has_shared_calendars: true,
+            incomplete: false,
+            events: vec![
+                private,
+                cancelled,
+                event("2026-03-28", "2026-03-31", true),
+                event("2026-03-28T23:30:00Z", "2026-03-29T02:00:00Z", false),
+                event("2026-03-28", "2026-03-29", true),
+                event("2026-03-30", "2026-03-31", true),
+                event("2026-03-28T23:30:00Z", "2026-03-29T00:00:00Z", false),
+                event("2026-03-29T23:00:00Z", "2026-03-30T01:00:00Z", false),
+            ],
+        }
+        .agenda(today);
+        let [day] = agenda.days.as_slice() else {
+            panic!("expected a single agenda day")
+        };
+        assert_eq!(day.label, "Today");
+        assert_eq!(day.date, "29 Mar");
+        let entries: Vec<_> = day
+            .entries
+            .iter()
+            .map(|entry| (entry.title.as_str(), entry.when.as_str()))
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                ("Family event", "All day through 30 Mar"),
+                ("Family event", "Ends 29 Mar at 03:00"),
+                ("Busy", "11:30–12:30"),
+            ]
+        );
     }
 
     #[test]
@@ -706,7 +710,7 @@ mod tests {
 
     #[test]
     fn shared_agenda_keeps_healthy_results_and_drops_unshared_or_replaced_connections() {
-        let week = DateRange::week(chrono_tz::Europe::London, date("2026-03-29"));
+        let today = DateRange::day(chrono_tz::Europe::London, date("2026-03-29"));
         let source = |provider, generation, token| SharedCalendar {
             provider,
             user: 1,
@@ -724,26 +728,26 @@ mod tests {
             ]
         };
 
-        let agenda = assemble_agenda(week, vec![google(), outlook()], results());
+        let agenda = assemble_agenda(today, vec![google(), outlook()], results());
         assert_eq!(agenda.days[0].entries.len(), 2);
         assert!(!agenda.incomplete);
 
-        let agenda = assemble_agenda(week, vec![google()], results());
+        let agenda = assemble_agenda(today, vec![google()], results());
         assert_eq!(agenda.days[0].entries.len(), 1);
         assert!(!agenda.incomplete);
 
         let rotated = source(Provider::Outlook, 2, 9);
-        let agenda = assemble_agenda(week, vec![rotated], results());
+        let agenda = assemble_agenda(today, vec![rotated], results());
         assert_eq!(agenda.days[0].entries.len(), 1);
         assert!(!agenda.incomplete);
 
         let reconnected = source(Provider::Outlook, 3, 9);
-        let agenda = assemble_agenda(week, vec![google(), reconnected], results());
+        let agenda = assemble_agenda(today, vec![google(), reconnected], results());
         assert_eq!(agenda.days[0].entries.len(), 1);
         assert!(agenda.incomplete);
 
         let agenda = assemble_agenda(
-            week,
+            today,
             vec![google(), outlook()],
             vec![
                 (google(), Ok(family_event())),
