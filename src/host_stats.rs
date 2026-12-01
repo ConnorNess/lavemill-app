@@ -172,7 +172,18 @@ pub(super) fn HostPanel(host: Host) -> Element {
     let Some(snapshot) = snapshot.as_ref() else {
         return rsx! {};
     };
-    let stale = snapshot.unreachable || refresh_failed();
+    let status = (snapshot.unreachable || refresh_failed()).then(|| {
+        let error = if snapshot.unreachable {
+            "Glances unreachable"
+        } else {
+            host.refresh_error()
+        };
+        if snapshot.refreshed.is_some() {
+            format!("{error} · Showing stale readings")
+        } else {
+            error.to_owned()
+        }
+    });
     let readings = &snapshot.readings;
     let (heading, heading_id) = host.heading();
 
@@ -181,11 +192,13 @@ pub(super) fn HostPanel(host: Host) -> Element {
             class: "host-stats-panel surface-panel",
             aria_labelledby: heading_id,
             tabindex: "0",
-            crate::ui::Heading { id: heading_id, "{heading}" }
-            if stale {
-                p { class: "host-stats-status", role: "status",
-                    if snapshot.unreachable { "Glances unreachable" } else { "{host.refresh_error()}" }
-                    if snapshot.refreshed.is_some() { " · Showing stale readings" }
+            div { class: "host-stats-summary",
+                crate::ui::Heading { id: heading_id, "{heading}" }
+                dl {
+                    class: "host-stats-readings",
+                    title: snapshot.refreshed.as_ref().map(|time| format!("Last refreshed {}", time.display)),
+                    dt { "Uptime" }
+                    dd { "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}" }
                 }
             }
             div { class: "host-capacities",
@@ -210,14 +223,17 @@ pub(super) fn HostPanel(host: Host) -> Element {
                     }
                 }
             }
-            dl { class: "host-stats-readings",
-                dt { "Uptime" }
-                dd { "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}" }
-            }
-            if let Some(refreshed) = &snapshot.refreshed {
-                p { class: "host-stats-refresh",
-                    "Last refreshed "
-                    time { datetime: "{refreshed.datetime}", "{refreshed.display}" }
+            if status.is_some() || snapshot.refreshed.is_some() {
+                div { class: "host-stats-meta",
+                    if let Some(message) = &status {
+                        p { class: "host-stats-status", role: "status", title: "{message}", "{message}" }
+                    }
+                    if let Some(refreshed) = &snapshot.refreshed {
+                        p { class: "host-stats-refresh",
+                            "Last refreshed "
+                            time { datetime: "{refreshed.datetime}", "{refreshed.display}" }
+                        }
+                    }
                 }
             }
         }
@@ -235,9 +251,11 @@ fn CapacityRing(
     let Some(capacity) = capacity else {
         return rsx! {
             div { class: "host-capacity",
-                span { class: "host-capacity-ring", aria_hidden: "true" }
+                span { class: "host-capacity-visual host-capacity-unavailable", title: "Unavailable",
+                    span { aria_hidden: "true", "—" }
+                    span { class: "sr-only", "Unavailable" }
+                }
                 span { "{label}" }
-                small { "Unavailable" }
             }
         };
     };
