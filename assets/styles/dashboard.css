@@ -143,13 +143,9 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
         --capacity-tooltip-flipped: max(0, sign(calc(var(--capacity-y) + 6rem - 100dvh)));
     }
 }
-.host-stats-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 10px 0 0; }
-.host-stats-readings > div { min-width: 0; padding-top: 5px; border-top: 1px solid var(--panel-shade); }
+.host-stats-readings { margin: 10px 0 0; padding-top: 5px; border-top: 1px solid var(--panel-shade); }
 .host-stats-readings dt, .host-stats-refresh, .host-stats-status { font-size: 0.8125rem; }
 .host-stats-readings dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.host-load-averages { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.host-load-averages li { display: flex; flex-wrap: wrap; gap: 0 6px; }
-.host-load-averages li > span:first-child { min-width: 3.1em; font-size: 0.8125rem; font-weight: 400; }
 .host-stats-refresh, .host-stats-status { margin: 8px 0 0; }
 @media (min-width: 900px) {
     .home-overview:has(.host-stats-panel) { grid-template-columns: minmax(0, 3fr) minmax(17rem, 2fr); flex-shrink: 0; }

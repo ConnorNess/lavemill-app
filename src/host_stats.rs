@@ -8,7 +8,6 @@ pub(crate) mod server;
 pub(crate) struct Readings {
     cpu: Option<f64>,
     memory: Option<f64>,
-    load: Option<Load>,
     uptime: Option<String>,
     volume: Option<VolumeUsage>,
 }
@@ -55,31 +54,6 @@ impl VolumeUsage {
                 tebibytes(self.used),
                 tebibytes(self.size),
             ),
-        }
-    }
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-struct Load {
-    min1: f64,
-    min5: f64,
-    min15: f64,
-    #[serde(rename = "cpucore")]
-    logical_cpus: Option<u32>,
-}
-
-impl Load {
-    fn capacity(&self) -> Option<u32> {
-        self.logical_cpus.filter(|&count| count > 0)
-    }
-
-    fn display_average(&self, average: f64) -> String {
-        match self.capacity() {
-            Some(cpus) => {
-                let percent = average / f64::from(cpus) * 100.0;
-                format!("{average:.2} ({percent:.1}%)")
-            }
-            None => format!("{average:.2}"),
         }
     }
 }
@@ -236,33 +210,8 @@ pub(super) fn HostPanel(host: Host) -> Element {
                 }
             }
             dl { class: "host-stats-readings",
-                div {
-                    if let Some(load) = &readings.load {
-                        dt {
-                            "Load"
-                            if let Some(cpus) = load.capacity() {
-                                " (out of {cpus})"
-                            }
-                        }
-                        dd {
-                            ul { class: "host-load-averages",
-                                for (window, average) in [("1 min", load.min1), ("5 min", load.min5), ("15 min", load.min15)] {
-                                    li {
-                                        span { "{window}" }
-                                        span { "{load.display_average(average)}" }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        dt { "Load" }
-                        dd { "Unavailable" }
-                    }
-                }
-                div {
-                    dt { "Uptime" }
-                    dd { "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}" }
-                }
+                dt { "Uptime" }
+                dd { "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}" }
             }
             if let Some(refreshed) = &snapshot.refreshed {
                 p { class: "host-stats-refresh",
