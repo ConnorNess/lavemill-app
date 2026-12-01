@@ -3,8 +3,9 @@ window.lavemillIntroduceHostStats = async (headingId) => {
     const overview = panel?.closest(".home-overview");
     const loader = panel?.querySelector(".host-loader");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (!loader?.animate || !overview || motion.matches || overview.dataset.focus === "activity") return;
+    if (!loader?.animate || !overview || motion.matches) return;
 
+    const compact = overview.dataset.focus === "activity";
     const gauges = [...panel.querySelectorAll("button.host-capacity-ring")];
     const size = loader.offsetWidth;
     if (!gauges.length || !size) return;
@@ -14,7 +15,7 @@ window.lavemillIntroduceHostStats = async (headingId) => {
     const rotation = getComputedStyle(loader).transform;
     const matrix = rotation === "none" ? new DOMMatrix() : new DOMMatrix(rotation);
     let angle = (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360;
-    let from = { x: start.left + start.width / 2, y: start.top + start.height / 2, size };
+    let from = { x: start.left + start.width / 2, y: start.top + start.height / 2, width: size, height: size };
 
     const copy = document.createElement("span");
     copy.className = "host-loader host-intro-flight";
@@ -42,7 +43,7 @@ window.lavemillIntroduceHostStats = async (headingId) => {
     function transform(point, rotation) {
         const x = point.x - bounds.left - size / 2;
         const y = point.y - bounds.top - size / 2;
-        return `translate(${x}px, ${y}px) rotate(${rotation}deg) scale(${point.size / size})`;
+        return `translate(${x}px, ${y}px) rotate(${rotation}deg) scale(${point.width / size}, ${point.height / size})`;
     }
 
     async function animate(element, frames, options) {
@@ -55,13 +56,27 @@ window.lavemillIntroduceHostStats = async (headingId) => {
         for (const gauge of gauges) {
             if (signal.aborted || !panel.isConnected) break;
             const target = gauge.getBoundingClientRect();
-            const to = { x: target.left + target.width / 2, y: target.top + target.height / 2, size: target.width };
+            const strokeHeight = compact ? Number.parseFloat(getComputedStyle(gauge, "::before").height) : target.height;
+            const to = {
+                x: target.left + target.width / 2,
+                y: target.top + target.height / 2,
+                width: target.width,
+                height: strokeHeight || target.height,
+            };
             const lastTurn = angle > 0.1 && angle < 359.9 ? 360 : angle;
+            const flight = [{ transform: transform(from, angle) }];
+            if (compact) {
+                const midpoint = {
+                    x: (from.x + to.x) / 2,
+                    y: (from.y + to.y) / 2,
+                    width: size,
+                    height: size,
+                };
+                flight.push({ offset: 0.6, transform: transform(midpoint, lastTurn) });
+            }
+            flight.push({ transform: transform(to, lastTurn) });
             copy.hidden = false;
-            await animate(copy, [
-                { transform: transform(from, angle) },
-                { transform: transform(to, lastTurn) },
-            ], { duration: 230, easing: "cubic-bezier(0.35, 0, 0.22, 1)", fill: "both" });
+            await animate(copy, flight, { duration: 230, easing: "cubic-bezier(0.35, 0, 0.22, 1)", fill: "both" });
 
             copy.hidden = true;
             gauge.dataset.hostIntroArrived = "";

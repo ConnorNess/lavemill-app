@@ -110,10 +110,9 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     pointer-events: none;
     animation: none;
 }
-.host-stats-panel:is([data-host-intro-playing], [data-host-intro-finished]) .host-loading,
-.home-overview[data-focus="activity"] .host-stats-panel[data-host-intro] .host-loading { visibility: hidden; }
+.host-stats-panel:is([data-host-intro-playing], [data-host-intro-finished]) .host-loading { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-    .home-overview:not([data-focus="activity"]) .host-stats-panel[data-host-intro]:not([data-host-intro-finished])
+    .host-stats-panel[data-host-intro]:not([data-host-intro-finished])
         .host-capacity-ring:not([data-host-intro-arrived])::before { opacity: 0; }
 }
 @keyframes host-loader-turn {
@@ -280,7 +279,11 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
 .home-overview[data-focus="activity"] :is(.host-capacity-ring, .host-capacity-unavailable) { height: var(--host-bar-height); aspect-ratio: auto; }
 .home-overview[data-focus="activity"] .host-capacity-ring::before {
     inset-block: calc(50% - 2px);
-    background: linear-gradient(to right, var(--theme-accent) var(--capacity-used, 0%), var(--panel-edge) 0);
+    background: linear-gradient(
+        to right,
+        var(--theme-accent) calc(var(--capacity-used, 0%) * var(--host-gauge-fill, 1)),
+        var(--panel-edge) 0
+    );
     clip-path: none;
 }
 .home-overview[data-focus="activity"] .host-stats-refresh { display: none; }
