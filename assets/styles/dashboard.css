@@ -98,8 +98,6 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     position: relative;
     inline-size: min(100%, 3rem, 50cqh);
     aspect-ratio: 1;
-    --capacity-used: 34%;
-    --capacity-free: 66%;
     animation: host-loader-turn 1s infinite;
 }
 .home-overview[data-focus="activity"] .host-loader { inline-size: min(100%, 1.25rem, 50cqh); }
@@ -113,7 +111,9 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 .host-stats-panel:is([data-host-intro-playing], [data-host-intro-finished]) .host-loading { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
     .host-stats-panel[data-host-intro]:not([data-host-intro-finished])
-        .host-capacity-ring:not([data-host-intro-arrived])::before { opacity: 0; }
+        .host-capacity-ring:not([data-host-intro-arrived])::before,
+    .host-stats-panel[data-host-intro]:not([data-host-intro-finished])
+        .host-capacity-ring:not([data-host-intro-arrived]) + .host-capacity-detail { visibility: hidden; }
 }
 @keyframes host-loader-turn {
     0% { transform: rotate(0turn); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
@@ -165,17 +165,20 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
 :is(.host-capacity-ring, .host-loader)::before {
     position: absolute;
     inset: 0;
-    background: conic-gradient(
-        var(--theme-accent) calc(var(--capacity-used, 0%) * var(--host-gauge-fill, 1)),
-        transparent 0 calc((100% - var(--capacity-free, 100%)) * var(--host-gauge-fill, 1)),
-        var(--panel-edge) 0
-    );
+    background: var(--theme-accent);
     /* Trace the outer and inner hexagons to cut out the center. */
     clip-path: polygon(evenodd,
         50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%, 50% 0%,
         50% 7%, 87.24% 28.5%, 87.24% 71.5%, 50% 93%, 12.76% 71.5%, 12.76% 28.5%, 50% 7%
     );
     content: "";
+}
+.host-capacity-ring::before {
+    background: conic-gradient(
+        var(--theme-accent) calc(var(--capacity-used, 0%) * var(--host-gauge-fill, 1)),
+        transparent 0 calc((100% - var(--capacity-free, 100%)) * var(--host-gauge-fill, 1)),
+        var(--panel-edge) 0
+    );
 }
 .host-capacity-detail {
     position: absolute;
