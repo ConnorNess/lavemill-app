@@ -170,6 +170,32 @@ fn plex_status(
 
 #[component]
 pub(super) fn ActivitySection(#[props(default)] active_only: bool) -> Element {
+    rsx! {
+        SuspenseBoundary {
+            fallback: |_| rsx! { ActivityPlaceholder { loading: true } },
+            ActivityContent { active_only }
+        }
+    }
+}
+
+#[component]
+fn ActivityPlaceholder(loading: bool) -> Element {
+    rsx! {
+        section { class: "activity-section", aria_labelledby: "user-activity-heading",
+            Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
+            Notice { kind: NoticeKind::Status, class: "activity-placeholder",
+                if loading {
+                    "Loading activity…"
+                } else {
+                    span { class: "activity-empty", "NO ACTIVITY" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ActivityContent(active_only: bool) -> Element {
     let initial = use_server_future(user_activity)?;
     let refreshed = use_signal(|| None::<ActivitySnapshot>);
     let refresh_failed = use_signal(|| false);
@@ -203,18 +229,7 @@ pub(super) fn ActivitySection(#[props(default)] active_only: bool) -> Element {
         .filter(|row| !active_only || has_activity(row))
         .peekable();
     if snapshot.is_none() || (active_only && rows.peek().is_none()) {
-        return rsx! {
-            section { class: "activity-section", aria_labelledby: "user-activity-heading",
-                Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
-                Notice { kind: NoticeKind::Status, class: "activity-placeholder",
-                    if initial.is_some() || snapshot.is_some() {
-                        span { class: "activity-empty", "NO ACTIVITY" }
-                    } else {
-                        "Loading activity…"
-                    }
-                }
-            }
-        };
+        return rsx! { ActivityPlaceholder { loading: initial.is_none() && snapshot.is_none() } };
     }
     rsx! {
         section { class: "activity-section", aria_labelledby: "user-activity-heading",

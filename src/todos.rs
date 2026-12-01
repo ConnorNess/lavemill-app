@@ -197,12 +197,9 @@ impl Group {
 pub(super) fn TasksCard(show_preview: bool) -> Element {
     rsx! {
         crate::card_navigation::HomeCard {
-            to: AppView::Todos {}, label: "Open to-dos", heading: "tasks-title", scrollable: show_preview,
-            if show_preview {
-                TasksCardPreview {}
-            } else {
-                CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: String::new() }
-            }
+            to: AppView::Todos {}, label: "Open to-dos", heading: "tasks-title",
+            icon: "tasks", title: "To-dos", show_preview, scrollable: show_preview,
+            TasksCardPreview {}
         }
     }
 }

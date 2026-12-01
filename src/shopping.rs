@@ -64,12 +64,9 @@ fn use_shopping_actions() -> ShoppingActions {
 pub(super) fn ShoppingCard(show_preview: bool) -> Element {
     rsx! {
         crate::card_navigation::HomeCard {
-            to: AppView::Shopping {}, label: "Open shopping list", heading: "shopping-title", scrollable: show_preview,
-            if show_preview {
-                ShoppingCardPreview {}
-            } else {
-                CardHeading { icon: "shopping", title: "Shopping List", id: "shopping-title", count: String::new() }
-            }
+            to: AppView::Shopping {}, label: "Open shopping list", heading: "shopping-title",
+            icon: "shopping", title: "Shopping List", show_preview, scrollable: show_preview,
+            ShoppingCardPreview {}
         }
     }
 }

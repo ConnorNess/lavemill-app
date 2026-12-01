@@ -216,11 +216,8 @@ pub fn CalendarCard(show_preview: bool) -> Element {
         crate::card_navigation::HomeCard {
             to: AppView::Calendar { view: None, date: None, notice: None },
             label: "Open shared calendar", heading: "calendar-title",
-            if show_preview {
-                CalendarCardPreview {}
-            } else {
-                CardHeading { icon: "calendar", title: "Shared Calendar", id: "calendar-title", count: String::new() }
-            }
+            icon: "calendar", title: "Shared Calendar", show_preview,
+            CalendarCardPreview {}
         }
     }
 }

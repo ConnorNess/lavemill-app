@@ -1,4 +1,4 @@
-use crate::ui::{Button, Panel, PanelStyle};
+use crate::ui::{Button, CardHeading, Notice, NoticeKind, Panel, PanelStyle};
 use crate::{
     auth::{Session, Viewer},
     theme::{use_header_theme_preview, use_theme_preview, PreviewSource},
@@ -206,6 +206,9 @@ pub(crate) fn HomeCard(
     to: AppView,
     label: &'static str,
     heading: &'static str,
+    title: &'static str,
+    icon: &'static str,
+    show_preview: bool,
     #[props(default)] scrollable: bool,
     children: Element,
 ) -> Element {
@@ -227,7 +230,19 @@ pub(crate) fn HomeCard(
                     aria_label: label,
                     anchor: true,
                 }
-                {children}
+                if show_preview {
+                    SuspenseBoundary {
+                        fallback: move |_| rsx! {
+                            CardHeading { icon, title, id: heading, count: String::new() }
+                            div { class: "card-body",
+                                Notice { kind: NoticeKind::Status, "Loading…" }
+                            }
+                        },
+                        {children}
+                    }
+                } else {
+                    CardHeading { icon, title, id: heading, count: String::new() }
+                }
             }
         }
     }

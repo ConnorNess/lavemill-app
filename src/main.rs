@@ -295,9 +295,7 @@ fn HouseholdLayout(mobile_viewport: Option<bool>) -> Element {
 #[component]
 fn Home(mobile_viewport: Option<bool>, focus: Signal<Option<HomeFocus>>) -> Element {
     let guest = auth::use_is_guest();
-    // The server cannot know the viewport. Include previews in the initial
-    // render so desktop hydration does not mount new suspending data loaders.
-    let show_previews = mobile_viewport != Some(true);
+    let show_previews = mobile_viewport == Some(false);
     let default_focus = if mobile_viewport == Some(true) && !guest {
         HomeFocus::Activity
     } else {
@@ -379,7 +377,14 @@ fn HomeOverview(
     );
     let glances = (
         "glances",
-        rsx! { if !guest { host_stats::HomeHostStats {} } },
+        rsx! {
+            if !guest {
+                SuspenseBoundary {
+                    fallback: |_| rsx! {},
+                    host_stats::HomeHostStats {}
+                }
+            }
+        },
     );
     let panels = if selected == HomeFocus::Equal {
         [activity, glances]
