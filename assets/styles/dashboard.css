@@ -78,6 +78,7 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 .activity-section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .home-overview[data-focus="equal"]:has(.host-stats-panel) .activity-section { justify-content: safe center; }
 .host-stats-panel {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-rows: minmax(0, 1fr) auto;
@@ -90,6 +91,8 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     color: var(--theme-ink);
 }
 .host-stats-summary .heading { font-size: clamp(0.8125rem, 1.2vw, 1.0625rem); line-height: 1.15; }
+.host-usage { display: grid; align-items: center; min-width: 0; }
+.host-usage > :is(.host-loading, .host-capacities) { grid-area: 1 / 1; }
 .host-loading { display: grid; place-items: center; }
 .host-loader {
     position: relative;
@@ -100,12 +103,31 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     animation: host-loader-turn 1s infinite;
 }
 .home-overview[data-focus="activity"] .host-loader { inline-size: min(100%, 1.25rem, 50cqh); }
+.host-intro-flight {
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: 1;
+    pointer-events: none;
+    animation: none;
+}
+.host-stats-panel:is([data-host-intro-playing], [data-host-intro-finished]) .host-loading,
+.home-overview[data-focus="activity"] .host-stats-panel[data-host-intro] .host-loading { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+    .home-overview:not([data-focus="activity"]) .host-stats-panel[data-host-intro]:not([data-host-intro-finished])
+        .host-capacity-ring:not([data-host-intro-arrived])::before { opacity: 0; }
+}
 @keyframes host-loader-turn {
     0% { transform: rotate(0turn); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
     68%, 100% { transform: rotate(1turn); }
 }
 @media (prefers-reduced-motion: reduce) {
     .host-loader { animation: none; }
+    .host-stats-panel[data-host-intro] .host-loading { visibility: hidden; }
+}
+@property --host-gauge-fill {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 1;
 }
 .host-capacities {
     display: grid;
@@ -145,8 +167,8 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
     position: absolute;
     inset: 0;
     background: conic-gradient(
-        var(--theme-accent) var(--capacity-used, 0%),
-        transparent 0 calc(100% - var(--capacity-free, 100%)),
+        var(--theme-accent) calc(var(--capacity-used, 0%) * var(--host-gauge-fill, 1)),
+        transparent 0 calc((100% - var(--capacity-free, 100%)) * var(--host-gauge-fill, 1)),
         var(--panel-edge) 0
     );
     /* Trace the outer and inner hexagons to cut out the center. */

@@ -163,17 +163,30 @@ pub(super) fn HomeHostStats() -> Element {
 
 #[component]
 pub(super) fn HostPanel(host: Host) -> Element {
+    let (heading, heading_id) = host.heading();
     let snapshot = use_signal(|| None::<(Snapshot, Instant)>);
     let refresh_failed = use_signal(|| false);
+    let introducing = use_signal(|| false);
     let active_capacity = use_signal(|| None::<&'static str>);
     #[cfg(target_arch = "wasm32")]
     use_future(move || {
         let mut snapshot = snapshot;
         let mut refresh_failed = refresh_failed;
+        let mut introducing = introducing;
         async move {
             loop {
                 match host.stats().await {
                     Ok(Some(current)) => {
+                        let readings = &current.readings;
+                        if snapshot.peek().is_none()
+                            && !*refresh_failed.peek()
+                            && !current.unreachable
+                            && (readings.cpu.is_some()
+                                || readings.memory.is_some()
+                                || readings.volume.is_some())
+                        {
+                            introducing.set(true);
+                        }
                         let received_at = snapshot
                             .peek()
                             .as_ref()
@@ -186,6 +199,28 @@ pub(super) fn HostPanel(host: Host) -> Element {
                 }
                 gloo_timers::future::TimeoutFuture::new(30_000).await;
             }
+        }
+    });
+    #[cfg(target_arch = "wasm32")]
+    use_effect(move || {
+        if introducing() {
+            let mut introducing = introducing;
+            spawn(async move {
+                let mut animation = document::eval(
+                    r#"
+                    const heading = await dioxus.recv();
+                    try {
+                        await window.lavemillIntroduceHostStats?.(heading);
+                    } finally {
+                        dioxus.send(true);
+                    }
+                    "#,
+                );
+                if animation.send(heading_id).is_ok() {
+                    let _ = animation.recv::<bool>().await;
+                }
+                introducing.set(false);
+            });
         }
     });
 
@@ -212,13 +247,13 @@ pub(super) fn HostPanel(host: Host) -> Element {
     let timed_uptime = uptime
         .and_then(uptime::parse)
         .zip(snapshot.map(|(_, received_at)| *received_at));
-    let (heading, heading_id) = host.heading();
 
     rsx! {
         section {
             class: "host-stats-panel surface-panel",
             aria_labelledby: heading_id,
             aria_busy: loading,
+            "data-host-intro": if introducing() { Some("pending") } else { None },
             tabindex: "0",
             div { class: "host-stats-summary",
                 crate::ui::Heading { id: heading_id, "{heading}" }
@@ -237,30 +272,33 @@ pub(super) fn HostPanel(host: Host) -> Element {
                     }
                 }
             }
-            if loading {
-                div { class: "host-loading", aria_hidden: "true",
-                    span { class: "host-loader" }
+            div { class: "host-usage",
+                if loading || introducing() {
+                    div { class: "host-loading", aria_hidden: "true",
+                        span { class: "host-loader" }
+                    }
                 }
-            } else {
-                div { class: "host-capacities",
-                    CapacityRing {
-                        host_id: heading_id,
-                        label: "CPU",
-                        capacity: readings.cpu.map(Capacity::from_used),
-                        active: active_capacity,
-                    }
-                    CapacityRing {
-                        host_id: heading_id,
-                        label: "RAM",
-                        capacity: readings.memory.map(Capacity::from_used),
-                        active: active_capacity,
-                    }
-                    if host == Host::Synology {
+                if !loading {
+                    div { class: "host-capacities",
                         CapacityRing {
                             host_id: heading_id,
-                            label: "Volume 1",
-                            capacity: readings.volume.as_ref().map(VolumeUsage::capacity),
+                            label: "CPU",
+                            capacity: readings.cpu.map(Capacity::from_used),
                             active: active_capacity,
+                        }
+                        CapacityRing {
+                            host_id: heading_id,
+                            label: "RAM",
+                            capacity: readings.memory.map(Capacity::from_used),
+                            active: active_capacity,
+                        }
+                        if host == Host::Synology {
+                            CapacityRing {
+                                host_id: heading_id,
+                                label: "Volume 1",
+                                capacity: readings.volume.as_ref().map(VolumeUsage::capacity),
+                                active: active_capacity,
+                            }
                         }
                     }
                 }
