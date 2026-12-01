@@ -101,6 +101,7 @@ const RESPONSIVE_CSS: Asset = asset!("/assets/styles/responsive.css");
 const FONT_ASSETS: Asset = asset!("/assets/fonts", AssetOptions::folder());
 const CARD_NAVIGATION: Asset = asset!("/assets/card-navigation.js");
 const HOST_STATS_INTRO: Asset = asset!("/assets/host-stats-intro.js");
+const HOME_FOCUS: Asset = asset!("/assets/home-focus.js");
 
 fn main() {
     #[cfg(feature = "server")]
@@ -163,6 +164,7 @@ fn App() -> Element {
         document::Link { rel: "stylesheet", href: RESPONSIVE_CSS }
         document::Script { src: CARD_NAVIGATION, defer: true }
         document::Script { src: HOST_STATS_INTRO, defer: true }
+        document::Script { src: HOME_FOCUS, defer: true }
         {view}
     }
 }

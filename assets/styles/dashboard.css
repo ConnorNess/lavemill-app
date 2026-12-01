@@ -75,6 +75,7 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 .home-focus-button:is(:hover, [aria-pressed="true"]) { color: var(--theme-accent); }
 .home-focus-button[aria-pressed="true"] svg { fill: currentColor; }
 .home-focus-button:focus-visible { outline-offset: -1px; }
+.home-overview[data-focus-animating] .host-capacity-detail[data-placement="cursor"] { visibility: hidden; }
 .activity-section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .home-overview[data-focus="equal"]:has(.host-stats-panel) .activity-section { justify-content: safe center; }
 .host-stats-panel {

@@ -3,7 +3,7 @@ window.lavemillIntroduceHostStats = async (headingId) => {
     const overview = panel?.closest(".home-overview");
     const loader = panel?.querySelector(".host-loader");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (!loader?.animate || !overview || motion.matches) return;
+    if (!loader?.animate || !overview || motion.matches || overview.hasAttribute("data-focus-animating")) return;
 
     const compact = overview.dataset.focus === "activity";
     const gauges = [...panel.querySelectorAll("button.host-capacity-ring")];
