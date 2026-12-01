@@ -303,16 +303,16 @@ pub(super) fn HostPanel(host: Host) -> Element {
                     }
                 }
             }
-            if status.is_some() || refreshed.is_some() {
-                div { class: "host-stats-meta",
-                    if let Some(message) = &status {
-                        p { class: "host-stats-status", role: "status", title: "{message}", "{message}" }
-                    }
-                    if let Some(refreshed) = refreshed {
-                        p { class: "host-stats-refresh",
-                            "Last refreshed "
-                            time { datetime: "{refreshed.datetime}", "{refreshed.display}" }
-                        }
+            // Keep the footer row in place while loading and refreshing so the
+            // gauge area does not resize when a timestamp or status appears.
+            div { class: "host-stats-meta",
+                if let Some(message) = &status {
+                    p { class: "host-stats-status", role: "status", title: "{message}", "{message}" }
+                }
+                if let Some(refreshed) = refreshed {
+                    p { class: "host-stats-refresh",
+                        "Last refreshed "
+                        time { datetime: "{refreshed.datetime}", "{refreshed.display}" }
                     }
                 }
             }
