@@ -1,8 +1,10 @@
 use dioxus::{html::point_interaction::InteractionLocation, prelude::*};
 use serde::{Deserialize, Serialize};
+use web_time::Instant;
 
 #[cfg(feature = "server")]
 pub(crate) mod server;
+mod uptime;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 pub(crate) struct Readings {
@@ -58,7 +60,7 @@ impl VolumeUsage {
     }
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, PartialEq, Serialize)]
 struct RefreshTime {
     datetime: String,
     display: String,
@@ -143,7 +145,7 @@ pub(super) fn HomeHostStats() -> Element {
 
 #[component]
 pub(super) fn HostPanel(host: Host) -> Element {
-    let snapshot = use_signal(|| None::<Snapshot>);
+    let snapshot = use_signal(|| None::<(Snapshot, Instant)>);
     let refresh_failed = use_signal(|| false);
     let active_capacity = use_signal(|| None::<&'static str>);
     #[cfg(target_arch = "wasm32")]
@@ -154,7 +156,12 @@ pub(super) fn HostPanel(host: Host) -> Element {
             loop {
                 match host.stats().await {
                     Ok(Some(current)) => {
-                        snapshot.set(Some(current));
+                        let received_at = snapshot
+                            .peek()
+                            .as_ref()
+                            .filter(|(previous, _)| previous.refreshed == current.refreshed)
+                            .map_or_else(Instant::now, |(_, received_at)| *received_at);
+                        snapshot.set(Some((current, received_at)));
                         refresh_failed.set(false);
                     }
                     Ok(None) => {
@@ -169,7 +176,7 @@ pub(super) fn HostPanel(host: Host) -> Element {
     });
 
     let snapshot = snapshot.read();
-    let Some(snapshot) = snapshot.as_ref() else {
+    let Some((snapshot, received_at)) = snapshot.as_ref() else {
         return rsx! {};
     };
     let status = (snapshot.unreachable || refresh_failed()).then(|| {
@@ -198,7 +205,13 @@ pub(super) fn HostPanel(host: Host) -> Element {
                     class: "host-stats-readings",
                     title: snapshot.refreshed.as_ref().map(|time| format!("Last refreshed {}", time.display)),
                     dt { "Uptime" }
-                    dd { "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}" }
+                    dd {
+                        if let Some(seconds) = readings.uptime.as_deref().and_then(uptime::parse) {
+                            uptime::Ticker { seconds, received_at: *received_at }
+                        } else {
+                            "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}"
+                        }
+                    }
                 }
             }
             div { class: "host-capacities",

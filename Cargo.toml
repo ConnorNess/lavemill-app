@@ -20,6 +20,7 @@ chrono = { version = "0.4", default-features = false, features = ["now"], option
 chrono-tz = { version = "0.10", optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
 ring = { version = "0.17", optional = true }
+web-time = "1.1"
 
 [dev-dependencies]
 tempfile = "3"
