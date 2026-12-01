@@ -10,7 +10,7 @@ docker compose logs -f app
 docker compose down
 ```
 
-Open <http://127.0.0.1:8080/>. Set `LAVEMILL_PORT` in `.env` to change the port. The first build is slow. Source edits reload automatically. Use `docker compose up app` to skip the SQLite viewer.
+Open <http://127.0.0.1:8080/>. Set `LAVEMILL_PORT` in `.env` to change the port. The development Compose file uses this loopback address for sign-in. The first build is slow. Source edits reload automatically. Use `docker compose up app` to skip the SQLite viewer.
 
 ## Cloudflare Tunnel deploy
 
