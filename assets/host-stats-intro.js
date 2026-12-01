@@ -43,7 +43,7 @@ window.lavemillIntroduceHostStats = async (headingId) => {
     function transform(point, rotation) {
         const x = point.x - bounds.left - size / 2;
         const y = point.y - bounds.top - size / 2;
-        return `translate(${x}px, ${y}px) rotate(${rotation}deg) scale(${point.width / size}, ${point.height / size})`;
+        return `translate(${x}px, ${y}px) scale(${point.width / size}, ${point.height / size}) rotate(${rotation}deg)`;
     }
 
     async function animate(element, frames, options) {
@@ -63,18 +63,23 @@ window.lavemillIntroduceHostStats = async (headingId) => {
                 width: target.width,
                 height: strokeHeight || target.height,
             };
-            const lastTurn = angle > 0.1 && angle < 359.9 ? 360 : angle;
+            // Add a turn to the nearest upright angle so every flight visibly spins.
+            const landingAngle = Math.round(angle / 360) * 360 + 360;
             const flight = [{ transform: transform(from, angle) }];
             if (compact) {
+                const midpointOffset = 0.6;
                 const midpoint = {
                     x: (from.x + to.x) / 2,
                     y: (from.y + to.y) / 2,
                     width: size,
                     height: size,
                 };
-                flight.push({ offset: 0.6, transform: transform(midpoint, lastTurn) });
+                flight.push({
+                    offset: midpointOffset,
+                    transform: transform(midpoint, angle + (landingAngle - angle) * midpointOffset),
+                });
             }
-            flight.push({ transform: transform(to, lastTurn) });
+            flight.push({ transform: transform(to, landingAngle) });
             copy.hidden = false;
             await animate(copy, flight, { duration: 230, easing: "cubic-bezier(0.35, 0, 0.22, 1)", fill: "both" });
 
