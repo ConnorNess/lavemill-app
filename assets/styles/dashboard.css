@@ -165,7 +165,7 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
 :is(.host-capacity-ring, .host-loader)::before {
     position: absolute;
     inset: 0;
-    background: var(--theme-accent);
+    background: #808080;
     /* Trace the outer and inner hexagons to cut out the center. */
     clip-path: polygon(evenodd,
         50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%, 50% 0%,
@@ -209,19 +209,15 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
 .host-capacity-detail[data-placement="cursor"] {
     --capacity-pointer-depth: 0.75rem;
     --capacity-tooltip-center: clamp(5rem, var(--capacity-x), calc(100vw - 5rem));
-    --capacity-tooltip-flipped: 0;
     position: fixed;
     position-anchor: none;
     top: var(--capacity-y);
     left: var(--capacity-tooltip-center);
-    transform: translate(
-        -50%,
-        calc(var(--capacity-pointer-depth) - var(--capacity-tooltip-flipped) * (100% + 2 * var(--capacity-pointer-depth)))
-    );
+    transform: translate(-50%, calc(-100% - var(--capacity-pointer-depth)));
 }
 .host-capacity-detail[data-placement="cursor"]::before {
     position: absolute;
-    top: calc(var(--capacity-tooltip-flipped) * (100% + 2px) - 1px);
+    top: calc(100% + 1px);
     left: clamp(
         0.5rem,
         calc(50% + var(--capacity-x) - var(--capacity-tooltip-center)),
@@ -233,13 +229,8 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
     border-left: 1px solid var(--panel-edge);
     background: var(--theme-surface);
     clip-path: polygon(0 0, 100% 0, 100% 9%, 9% 100%, 0 100%);
-    transform: translate(-50%, -50%) scaleX(0.65) rotate(calc(45deg + 180deg * var(--capacity-tooltip-flipped)));
+    transform: translate(-50%, -50%) scaleX(0.65) rotate(225deg);
     content: "";
-}
-@supports (top: calc(sign(1px) * 1px)) {
-    .host-capacity-detail[data-placement="cursor"] {
-        --capacity-tooltip-flipped: max(0, sign(calc(var(--capacity-y) + 6rem - 100dvh)));
-    }
 }
 .host-stats-readings {
     display: flex;
