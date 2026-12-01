@@ -193,6 +193,58 @@ impl Group {
     }
 }
 
+fn home_tasks(data: &Tasks) -> Vec<&Task> {
+    let mut tasks: Vec<_> = data
+        .tasks
+        .iter()
+        .filter(|task| {
+            Group::Overdue.contains(task, &data.today)
+                || (task.due == data.today && matches!(task.status.as_str(), "open" | "completed"))
+        })
+        .collect();
+    tasks.sort_by_key(|task| task.status == "completed");
+    tasks
+}
+
+#[cfg(test)]
+#[test]
+fn home_tasks_show_today_and_open_overdue_items() {
+    let task = |id, due: &str, status: &str| Task {
+        id,
+        title: String::new(),
+        description: None,
+        due: due.into(),
+        reporter: String::new(),
+        assignee_id: None,
+        assignee: None,
+        assignee_first_name: None,
+        status: status.into(),
+        can_reopen: false,
+        recurrence: None,
+    };
+    let mut data = Tasks {
+        today: "2026-12-01".into(),
+        tasks: vec![
+            task(1, "2026-11-30", "open"),
+            task(2, "2026-11-30", "completed"),
+            task(3, "2026-11-30", "failed"),
+            task(4, "2026-12-01", "completed"),
+            task(5, "2026-12-01", "open"),
+            task(6, "2026-12-02", "open"),
+        ],
+        members: Vec::new(),
+    };
+    let visible_ids = |data: &Tasks| {
+        home_tasks(data)
+            .iter()
+            .map(|task| task.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(visible_ids(&data), [1, 5, 4]);
+    data.tasks[0].status = "completed".into();
+    assert_eq!(visible_ids(&data), [5, 4]);
+}
+
 #[component]
 pub(super) fn TasksCard(show_preview: bool) -> Element {
     rsx! {
@@ -206,7 +258,7 @@ pub(super) fn TasksCard(show_preview: bool) -> Element {
 
 #[component]
 fn TasksCardPreview() -> Element {
-    let data = use_server_future(list_tasks)?;
+    let data = use_resource(list_tasks);
     let mut refreshed = use_signal(|| None::<Tasks>);
     let mut pending = use_signal(|| false);
     let mut refresh_failed = use_signal(|| false);
@@ -217,15 +269,7 @@ fn TasksCardPreview() -> Element {
     let current = refreshed_data
         .as_ref()
         .or_else(|| result.as_ref()?.as_ref().ok());
-    let mut tasks = Vec::new();
-    if let Some(data) = current {
-        tasks.extend(data.tasks.iter());
-        tasks.sort_by_key(|task| match task.status.as_str() {
-            "open" => 0,
-            "completed" => 1,
-            _ => 2,
-        });
-    }
+    let tasks = current.map(home_tasks).unwrap_or_default();
     let open = tasks.iter().filter(|task| task.status == "open").count();
     let toggle = Callback::new(move |(id, checked): (i64, bool)| {
         if pending() || refresh_failed() {
@@ -263,7 +307,9 @@ fn TasksCardPreview() -> Element {
         });
     });
     rsx! {
-        CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: format!("{open} open") }
+        CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title",
+            count: current.map(|_| format!("{open} open")).unwrap_or_default(),
+        }
         div { class: "card-body",
             if refresh_failed() {
                 Notice { kind: NoticeKind::Error, "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
@@ -271,7 +317,7 @@ fn TasksCardPreview() -> Element {
                 Notice { kind: NoticeKind::Error, "{error}" }
             }
             if let Some(data) = current {
-                if tasks.is_empty() { Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No to-dos yet." } }
+                if tasks.is_empty() { Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No to-dos due today or overdue." } }
                 ul { class: "item-list task-list",
                     for task in tasks {
                         TaskPreviewRow { key: "{task.id}", task: task.clone(),
@@ -283,7 +329,7 @@ fn TasksCardPreview() -> Element {
             } else if matches!(result.as_ref(), Some(Err(_))) {
                 Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." }
             } else {
-                p { "Loading tasks…" }
+                Notice { kind: NoticeKind::Status, "Loading tasks…" }
             }
         }
     }
@@ -316,10 +362,8 @@ fn TaskPreviewRow(
                 span { class: "row-title", "{task.title}" }
                 span { class: "row-note",
                     if completed { "Completed" }
-                    else if task.status == "failed" { "Failed · {task.due}" }
                     else if task.due < today { "Overdue · {task.due}" }
-                    else if task.due == today { "Today" }
-                    else { "Due {task.due}" }
+                    else { "Today" }
                 }
             }
             span { class: "task-preview-assignee", {task.assignee_first_name.as_deref().unwrap_or("Unassigned")} }

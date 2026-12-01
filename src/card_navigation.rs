@@ -1,4 +1,4 @@
-use crate::ui::{Button, CardHeading, Notice, NoticeKind, Panel, PanelStyle};
+use crate::ui::{Button, CardHeading, Panel, PanelStyle};
 use crate::{
     auth::{Session, Viewer},
     theme::{use_header_theme_preview, use_theme_preview, PreviewSource},
@@ -17,7 +17,7 @@ pub(crate) fn use_navigation() -> Navigation {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Navigation {
-    view: Signal<AppView>,
+    view: Signal<Option<AppView>>,
     pending: Signal<bool>,
     session: Session,
 }
@@ -61,7 +61,7 @@ fn default_view(viewer: Option<&Viewer>) -> AppView {
 
 pub(crate) fn provide(session: Session) {
     let mut navigation = use_context_provider(|| Navigation {
-        view: Signal::new(AppView::Home {}),
+        view: Signal::new(None),
         pending: Signal::new(false),
         session,
     });
@@ -98,9 +98,9 @@ pub(crate) fn provide(session: Session) {
                 };
                 write_history(&destination, key, mode).await;
             }
-            if navigation.current() != destination {
+            if !navigation.is_ready() || navigation.current() != destination {
                 if begin_transition(&destination, true, saved_scroll, skip).await {
-                    navigation.view.set(destination);
+                    navigation.view.set(Some(destination));
                 }
             } else if let Some([left, top]) = saved_scroll {
                 let scroll = document::eval("const [left, top] = await dioxus.recv(); window.scrollTo({ left, top, behavior: 'instant' });");
@@ -138,6 +138,10 @@ fn view_permissions_also_apply_to_browser_history() {
 }
 
 impl Navigation {
+    pub(crate) fn is_ready(self) -> bool {
+        (self.view)().is_some()
+    }
+
     fn viewer(self) -> Option<Viewer> {
         self.session.viewer().and_then(Result::ok).flatten()
     }
@@ -145,16 +149,14 @@ impl Navigation {
     fn current(self) -> AppView {
         let view = (self.view)();
         let viewer = self.viewer();
-        if allowed(&view, viewer.as_ref()) {
-            view
-        } else {
-            default_view(viewer.as_ref())
-        }
+        view.filter(|view| allowed(view, viewer.as_ref()))
+            .unwrap_or_else(|| default_view(viewer.as_ref()))
     }
 
     async fn navigate(mut self, destination: AppView, replacing: bool) {
         let viewer = self.viewer();
-        if *self.pending.peek()
+        if !self.is_ready()
+            || *self.pending.peek()
             || !allowed(&destination, viewer.as_ref())
             || self.current() == destination
         {
@@ -164,7 +166,7 @@ impl Navigation {
         if begin_transition(&destination, replacing, None, false).await {
             let mode = if replacing { "replace" } else { "push" };
             write_history(&destination, viewer_key(viewer.as_ref()), mode).await;
-            self.view.set(destination);
+            self.view.set(Some(destination));
         }
         self.pending.set(false);
     }
@@ -172,7 +174,7 @@ impl Navigation {
     pub(crate) async fn reset(mut self, destination: AppView, viewer: Option<Viewer>) {
         write_history(&destination, viewer_key(viewer.as_ref()), "reset").await;
         self.pending.set(false);
-        self.view.set(destination);
+        self.view.set(Some(destination));
         self.session.set(viewer);
         let _ = document::eval("window.scrollTo({ top: 0, left: 0, behavior: 'instant' });");
     }
@@ -231,15 +233,7 @@ pub(crate) fn HomeCard(
                     anchor: true,
                 }
                 if show_preview {
-                    SuspenseBoundary {
-                        fallback: move |_| rsx! {
-                            CardHeading { icon, title, id: heading, count: String::new() }
-                            div { class: "card-body",
-                                Notice { kind: NoticeKind::Status, "Loading…" }
-                            }
-                        },
-                        {children}
-                    }
+                    {children}
                 } else {
                     CardHeading { icon, title, id: heading, count: String::new() }
                 }

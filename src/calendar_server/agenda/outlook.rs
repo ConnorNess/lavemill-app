@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn outlook_events_preserve_all_day_dates_and_redact_sensitive_subjects() {
-        let week = DateRange::week(chrono_tz::Europe::London, date("2026-03-29"));
+        let today = DateRange::day(chrono_tz::Europe::London, date("2026-03-29"));
         let outlook_time = |date_time: &str| OutlookTime {
             date_time: date_time.to_owned(),
             time_zone: "UTC".into(),
@@ -116,7 +116,7 @@ mod tests {
             original_start_time_zone: Some("W. Europe Standard Time".into()),
             original_end_time_zone: Some("W. Europe Standard Time".into()),
         };
-        let entry = week.agenda_entry(event.normalize().unwrap()).unwrap();
+        let entry = today.agenda_entry(event.normalize().unwrap()).unwrap();
         assert_eq!(entry.day, date("2026-03-29"));
         assert_eq!(entry.entry.title, "Busy");
         assert_eq!(entry.entry.when, "All day");
@@ -131,7 +131,7 @@ mod tests {
             original_start_time_zone: None,
             original_end_time_zone: None,
         };
-        let entry = week.agenda_entry(event.normalize().unwrap()).unwrap();
+        let entry = today.agenda_entry(event.normalize().unwrap()).unwrap();
         assert_eq!(entry.entry.title, "Recurring appointment");
         assert_eq!(entry.entry.when, "11:00–12:00");
     }

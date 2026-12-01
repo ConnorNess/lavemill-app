@@ -144,7 +144,7 @@ async fn host_stats_visibility() -> Result<HostAvailability, ServerFnError> {
 
 #[component]
 pub(super) fn HomeHostStats() -> Element {
-    let visibility = use_server_future(host_stats_visibility)?;
+    let visibility = use_resource(host_stats_visibility);
     let visibility = visibility.read();
     let Some(Ok(hosts)) = visibility.as_ref() else {
         return rsx! {};
@@ -174,8 +174,15 @@ pub(super) fn HostPanel(host: Host) -> Element {
         let mut refresh_failed = refresh_failed;
         let mut introducing = introducing;
         async move {
+            // Start the spinner's minimum display time alongside the first request.
+            let mut initial_loading = Some(gloo_timers::future::TimeoutFuture::new(2_000));
             loop {
-                match host.stats().await {
+                let result = host.stats().await;
+                let received_at = Instant::now();
+                if let Some(timer) = initial_loading.take() {
+                    timer.await;
+                }
+                match result {
                     Ok(Some(current)) => {
                         let readings = &current.readings;
                         if snapshot.peek().is_none()
@@ -191,7 +198,7 @@ pub(super) fn HostPanel(host: Host) -> Element {
                             .peek()
                             .as_ref()
                             .filter(|(previous, _)| previous.refreshed == current.refreshed)
-                            .map_or_else(Instant::now, |(_, received_at)| *received_at);
+                            .map_or(received_at, |(_, received_at)| *received_at);
                         snapshot.set(Some((current, received_at)));
                         refresh_failed.set(false);
                     }

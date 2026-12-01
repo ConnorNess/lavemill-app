@@ -221,19 +221,25 @@ fn HouseholdLayout(mobile_viewport: Option<bool>) -> Element {
     let mut signing_out = use_signal(|| false);
     let mut sign_out_failed = use_signal(|| false);
     let navigator = card_navigation::use_navigation();
+    let current_view = card_navigation::use_view();
     let is_admin = matches!(session.viewer(), Some(Ok(Some(viewer))) if viewer.is_admin());
-    let view = match card_navigation::use_view() {
-        AppView::Login {} | AppView::Home {} => {
-            rsx! { Home { mobile_viewport, focus: home_focus } }
+    // Mount the selected view after browser history has been restored.
+    let view = if navigator.is_ready() {
+        match current_view {
+            AppView::Login {} | AppView::Home {} => {
+                rsx! { Home { mobile_viewport, focus: home_focus } }
+            }
+            AppView::Todos {} => rsx! { Todos {} },
+            AppView::Shopping {} => rsx! { Shopping {} },
+            AppView::Recipes {} => rsx! { Recipes {} },
+            AppView::NewRecipe {} => rsx! { NewRecipe {} },
+            AppView::EditRecipe { id } => rsx! { EditRecipe { id } },
+            AppView::RecipeDetail { id } => rsx! { RecipeDetail { id } },
+            AppView::Calendar { view, date, notice } => rsx! { Calendar { view, date, notice } },
+            AppView::Users {} => rsx! { Users {} },
         }
-        AppView::Todos {} => rsx! { Todos {} },
-        AppView::Shopping {} => rsx! { Shopping {} },
-        AppView::Recipes {} => rsx! { Recipes {} },
-        AppView::NewRecipe {} => rsx! { NewRecipe {} },
-        AppView::EditRecipe { id } => rsx! { EditRecipe { id } },
-        AppView::RecipeDetail { id } => rsx! { RecipeDetail { id } },
-        AppView::Calendar { view, date, notice } => rsx! { Calendar { view, date, notice } },
-        AppView::Users {} => rsx! { Users {} },
+    } else {
+        rsx! { main { id: "main", class: "dashboard", tabindex: "-1", aria_busy: true } }
     };
     rsx! {
         Button {
@@ -379,10 +385,7 @@ fn HomeOverview(
         "glances",
         rsx! {
             if !guest {
-                SuspenseBoundary {
-                    fallback: |_| rsx! {},
-                    host_stats::HomeHostStats {}
-                }
+                host_stats::HomeHostStats {}
             }
         },
     );

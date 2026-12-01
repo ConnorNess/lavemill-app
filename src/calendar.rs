@@ -170,7 +170,7 @@ async fn provider_status(provider: Provider) -> Result<ConnectionStatus, ServerF
 #[get("/api/calendar/agenda")]
 async fn shared_agenda() -> Result<Option<Agenda>, ServerFnError> {
     let (_, clients) = calendar_context()?;
-    clients.weekly_agenda().await.map_err(ServerFnError::new)
+    clients.today_agenda().await.map_err(ServerFnError::new)
 }
 
 #[cfg(feature = "server")]
@@ -224,14 +224,14 @@ pub fn CalendarCard(show_preview: bool) -> Element {
 
 #[component]
 fn CalendarCardPreview() -> Element {
-    let agenda = use_server_future(shared_agenda)?;
+    let agenda = use_resource(shared_agenda);
     let agenda = agenda.read();
     rsx! {
         CardHeading {
             icon: "calendar",
             title: "Shared Calendar",
             id: "calendar-title",
-            count: "This week",
+            count: if agenda.is_some() { "Today" } else { "" },
         }
         div { class: "card-body agenda",
             match agenda.as_ref() {
@@ -250,7 +250,7 @@ fn CalendarCardPreview() -> Element {
                             "Connect a calendar"
                         }
                     } else if agenda.days.is_empty() && !agenda.incomplete {
-                        p { "No shared events this week." }
+                        p { "No shared events today." }
                     }
                     for day in &agenda.days {
                         section { key: "{day.date}", class: "agenda-group",
@@ -279,7 +279,7 @@ fn CalendarCardPreview() -> Element {
                     Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
                 },
                 None => rsx! {
-                    p { "Loading the shared calendar…" }
+                    Notice { kind: NoticeKind::Status, "Loading the shared calendar…" }
                 },
             }
         }

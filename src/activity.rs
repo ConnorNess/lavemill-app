@@ -169,16 +169,6 @@ fn plex_status(
 }
 
 #[component]
-pub(super) fn ActivitySection(#[props(default)] active_only: bool) -> Element {
-    rsx! {
-        SuspenseBoundary {
-            fallback: |_| rsx! { ActivityPlaceholder { loading: true } },
-            ActivityContent { active_only }
-        }
-    }
-}
-
-#[component]
 fn ActivityPlaceholder(loading: bool) -> Element {
     rsx! {
         section { class: "activity-section", aria_labelledby: "user-activity-heading",
@@ -195,8 +185,8 @@ fn ActivityPlaceholder(loading: bool) -> Element {
 }
 
 #[component]
-fn ActivityContent(active_only: bool) -> Element {
-    let initial = use_server_future(user_activity)?;
+pub(super) fn ActivitySection(active_only: bool) -> Element {
+    let initial = use_resource(user_activity);
     let refreshed = use_signal(|| None::<ActivitySnapshot>);
     let refresh_failed = use_signal(|| false);
     #[cfg(target_arch = "wasm32")]
