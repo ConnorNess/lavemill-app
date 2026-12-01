@@ -51,6 +51,10 @@ pub(super) async fn member_snapshot() -> Result<Option<Snapshot>, ServerFnError>
 }
 
 impl Glances {
+    pub(crate) fn is_configured(&self) -> bool {
+        !matches!(self, Self::Unconfigured)
+    }
+
     pub(crate) fn configured(variable: &str, volume_mount: Option<&'static str>) -> Self {
         let setting = std::env::var(variable).unwrap_or_default();
         let base = setting.trim();

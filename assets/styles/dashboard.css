@@ -90,6 +90,23 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     color: var(--theme-ink);
 }
 .host-stats-summary .heading { font-size: clamp(0.8125rem, 1.2vw, 1.0625rem); line-height: 1.15; }
+.host-loading { display: grid; place-items: center; }
+.host-loader {
+    position: relative;
+    inline-size: min(100%, 3rem, 50cqh);
+    aspect-ratio: 1;
+    --capacity-used: 34%;
+    --capacity-free: 66%;
+    animation: host-loader-turn 1s infinite;
+}
+.home-overview[data-focus="activity"] .host-loader { inline-size: min(100%, 1.25rem, 50cqh); }
+@keyframes host-loader-turn {
+    0% { transform: rotate(0turn); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+    68%, 100% { transform: rotate(1turn); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .host-loader { animation: none; }
+}
 .host-capacities {
     display: grid;
     grid-auto-flow: column;
@@ -124,7 +141,7 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 }
 button.host-capacity-ring { width: 100%; cursor: pointer; }
 .host-capacity-ring:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 3px; }
-.host-capacity-ring::before {
+:is(.host-capacity-ring, .host-loader)::before {
     position: absolute;
     inset: 0;
     background: conic-gradient(

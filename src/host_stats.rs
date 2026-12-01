@@ -73,6 +73,12 @@ pub(crate) struct Snapshot {
     unreachable: bool,
 }
 
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+pub(crate) struct HostAvailability {
+    pub(crate) mint: bool,
+    pub(crate) synology: bool,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Host {
     Mint,
@@ -114,9 +120,9 @@ async fn synology_stats() -> Result<Option<Snapshot>, ServerFnError> {
 }
 
 #[get("/api/homelab/host-stats-visibility")]
-async fn host_stats_visibility() -> Result<bool, ServerFnError> {
+async fn host_stats_visibility() -> Result<HostAvailability, ServerFnError> {
     let member = crate::auth::require_member()?;
-    crate::auth::server::run_blocking(move || {
+    let enabled: bool = crate::auth::server::run_blocking(move || {
         crate::auth::server::connection()?
             .query_row(
                 "SELECT show_host_stats FROM users WHERE id = ?1",
@@ -126,19 +132,31 @@ async fn host_stats_visibility() -> Result<bool, ServerFnError> {
             .map_err(crate::accounts::database_error)
     })
     .await
-    .map_err(ServerFnError::new)
+    .map_err(ServerFnError::new)?;
+    Ok(if enabled {
+        dioxus::fullstack::FullstackContext::current()
+            .and_then(|context| context.extension::<HostAvailability>())
+            .unwrap_or_default()
+    } else {
+        HostAvailability::default()
+    })
 }
 
 #[component]
 pub(super) fn HomeHostStats() -> Element {
     let visibility = use_server_future(host_stats_visibility)?;
-    if !matches!(visibility.read().as_ref(), Some(Ok(true))) {
+    let visibility = visibility.read();
+    let Some(Ok(hosts)) = visibility.as_ref() else {
         return rsx! {};
-    }
+    };
     rsx! {
         div { class: "home-host-stats",
-            HostPanel { host: Host::Mint }
-            HostPanel { host: Host::Synology }
+            if hosts.mint {
+                HostPanel { host: Host::Mint }
+            }
+            if hosts.synology {
+                HostPanel { host: Host::Synology }
+            }
         }
     }
 }
@@ -164,11 +182,7 @@ pub(super) fn HostPanel(host: Host) -> Element {
                         snapshot.set(Some((current, received_at)));
                         refresh_failed.set(false);
                     }
-                    Ok(None) => {
-                        snapshot.set(None);
-                        break;
-                    }
-                    Err(_) => refresh_failed.set(true),
+                    Ok(None) | Err(_) => refresh_failed.set(true),
                 }
                 gloo_timers::future::TimeoutFuture::new(30_000).await;
             }
@@ -176,72 +190,87 @@ pub(super) fn HostPanel(host: Host) -> Element {
     });
 
     let snapshot = snapshot.read();
-    let Some((snapshot, received_at)) = snapshot.as_ref() else {
-        return rsx! {};
-    };
-    let status = (snapshot.unreachable || refresh_failed()).then(|| {
-        let error = if snapshot.unreachable {
+    let snapshot = snapshot.as_ref();
+    let loading = snapshot.is_none() && !refresh_failed();
+    let unreachable = snapshot.is_some_and(|(current, _)| current.unreachable);
+    let refreshed = snapshot.and_then(|(current, _)| current.refreshed.as_ref());
+    let status = (unreachable || refresh_failed()).then(|| {
+        let error = if unreachable {
             "Glances unreachable"
         } else {
             host.refresh_error()
         };
-        if snapshot.refreshed.is_some() {
+        if refreshed.is_some() {
             format!("{error} · Showing stale readings")
         } else {
             error.to_owned()
         }
     });
-    let readings = &snapshot.readings;
+    let empty = Readings::default();
+    let readings = snapshot.map_or(&empty, |(current, _)| &current.readings);
+    let uptime = readings.uptime.as_deref();
+    let timed_uptime = uptime
+        .and_then(uptime::parse)
+        .zip(snapshot.map(|(_, received_at)| *received_at));
     let (heading, heading_id) = host.heading();
 
     rsx! {
         section {
             class: "host-stats-panel surface-panel",
             aria_labelledby: heading_id,
+            aria_busy: loading,
             tabindex: "0",
             div { class: "host-stats-summary",
                 crate::ui::Heading { id: heading_id, "{heading}" }
                 dl {
                     class: "host-stats-readings",
-                    title: snapshot.refreshed.as_ref().map(|time| format!("Last refreshed {}", time.display)),
+                    title: refreshed.map(|time| format!("Last refreshed {}", time.display)),
                     dt { "Uptime" }
                     dd {
-                        if let Some(seconds) = readings.uptime.as_deref().and_then(uptime::parse) {
-                            uptime::Ticker { seconds, received_at: *received_at }
+                        if let Some((seconds, received_at)) = timed_uptime {
+                            uptime::Ticker { seconds, received_at }
+                        } else if loading {
+                            "Loading…"
                         } else {
-                            "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}"
+                            "{uptime.unwrap_or(\"Unavailable\")}"
                         }
                     }
                 }
             }
-            div { class: "host-capacities",
-                CapacityRing {
-                    host_id: heading_id,
-                    label: "CPU",
-                    capacity: readings.cpu.map(Capacity::from_used),
-                    active: active_capacity,
+            if loading {
+                div { class: "host-loading", aria_hidden: "true",
+                    span { class: "host-loader" }
                 }
-                CapacityRing {
-                    host_id: heading_id,
-                    label: "RAM",
-                    capacity: readings.memory.map(Capacity::from_used),
-                    active: active_capacity,
-                }
-                if host == Host::Synology {
+            } else {
+                div { class: "host-capacities",
                     CapacityRing {
                         host_id: heading_id,
-                        label: "Volume 1",
-                        capacity: readings.volume.as_ref().map(VolumeUsage::capacity),
+                        label: "CPU",
+                        capacity: readings.cpu.map(Capacity::from_used),
                         active: active_capacity,
+                    }
+                    CapacityRing {
+                        host_id: heading_id,
+                        label: "RAM",
+                        capacity: readings.memory.map(Capacity::from_used),
+                        active: active_capacity,
+                    }
+                    if host == Host::Synology {
+                        CapacityRing {
+                            host_id: heading_id,
+                            label: "Volume 1",
+                            capacity: readings.volume.as_ref().map(VolumeUsage::capacity),
+                            active: active_capacity,
+                        }
                     }
                 }
             }
-            if status.is_some() || snapshot.refreshed.is_some() {
+            if status.is_some() || refreshed.is_some() {
                 div { class: "host-stats-meta",
                     if let Some(message) = &status {
                         p { class: "host-stats-status", role: "status", title: "{message}", "{message}" }
                     }
-                    if let Some(refreshed) = &snapshot.refreshed {
+                    if let Some(refreshed) = refreshed {
                         p { class: "host-stats-refresh",
                             "Last refreshed "
                             time { datetime: "{refreshed.datetime}", "{refreshed.display}" }
