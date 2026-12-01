@@ -310,10 +310,10 @@ fn HomeOverview(guest: bool) -> Element {
     rsx! {
         div { class: "home-overview", "data-focus": selected.name(),
             div { class: "home-focus-controls", role: "group", aria_label: "Home overview focus",
-                for (mode, symbol, label) in [
-                    (HomeFocus::Glances, ". -", "Focus Glances"),
-                    (HomeFocus::Equal, ". .", "Equal focus"),
-                    (HomeFocus::Activity, "- .", "Focus activity"),
+                for (mode, label) in [
+                    (HomeFocus::Glances, "Focus Glances"),
+                    (HomeFocus::Equal, "Equal focus"),
+                    (HomeFocus::Activity, "Focus activity"),
                 ] {
                     Button {
                         class: "home-focus-button",
@@ -321,12 +321,31 @@ fn HomeOverview(guest: bool) -> Element {
                         title: label,
                         aria_pressed: selected == mode,
                         onclick: move |_| focus.set(mode),
-                        "{symbol}"
+                        HomeFocusIcon { mode }
                     }
                 }
             }
             for (name, panel) in panels {
                 div { key: "{name}", class: "home-overview-{name}", {panel} }
+            }
+        }
+    }
+}
+
+#[component]
+fn HomeFocusIcon(mode: HomeFocus) -> Element {
+    let panes = match mode {
+        HomeFocus::Glances => [(2, 2, 7, 7), (11, 2, 7, 7), (2, 11, 16, 3)],
+        HomeFocus::Equal => [(2, 2, 7, 12), (11, 2, 7, 5), (11, 9, 7, 5)],
+        HomeFocus::Activity => [(2, 2, 7, 3), (11, 2, 7, 3), (2, 7, 16, 7)],
+    };
+    rsx! {
+        svg {
+            width: "18", height: "15", view_box: "0 0 20 16",
+            fill: "none", stroke: "currentColor", stroke_width: "1.25",
+            "aria-hidden": "true", "focusable": "false",
+            for (x, y, width, height) in panes {
+                rect { x: "{x}", y: "{y}", width: "{width}", height: "{height}", rx: "1" }
             }
         }
     }

@@ -60,23 +60,21 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     grid-column: 1 / -1;
     justify-self: end;
     display: flex;
-    background: var(--theme-surface);
-    border: 1px solid var(--panel-edge);
 }
 .home-focus-button {
-    min-inline-size: 44px;
-    min-block-size: clamp(26px, 5dvh, 36px);
+    display: grid;
+    place-items: center;
+    inline-size: 24px;
+    block-size: 24px;
+    padding: 0;
     border: 0;
     background: transparent;
-    color: var(--theme-ink);
-    font-weight: 700;
-    white-space: pre;
+    color: var(--theme-muted);
     cursor: pointer;
 }
-.home-focus-button + .home-focus-button { border-inline-start: 1px solid var(--panel-edge); }
-.home-focus-button:hover { background: var(--theme-active); }
-.home-focus-button[aria-pressed="true"] { background: var(--theme-accent); color: #fff; }
-.home-focus-button:focus-visible { outline-offset: -3px; }
+.home-focus-button:is(:hover, [aria-pressed="true"]) { color: var(--theme-accent); }
+.home-focus-button[aria-pressed="true"] svg { fill: currentColor; }
+.home-focus-button:focus-visible { outline-offset: -1px; }
 .activity-section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .host-stats-panel {
     min-width: 0;
