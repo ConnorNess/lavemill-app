@@ -180,6 +180,7 @@ pub(super) fn HostPanel(host: Host) -> Element {
         section {
             class: "host-stats-panel surface-panel",
             aria_labelledby: heading_id,
+            tabindex: "0",
             crate::ui::Heading { id: heading_id, "{heading}" }
             if stale {
                 p { class: "host-stats-status", role: "status",

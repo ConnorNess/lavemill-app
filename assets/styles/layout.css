@@ -116,8 +116,18 @@
 .interior-page :is(.secondary-button, .undo-button):hover:not(:disabled) { background: var(--accent-surface); }
 .interior-page :is(.primary-button, .secondary-button, .undo-button):disabled { opacity: 0.6; cursor: default; }
 .interior-page :is(a, button, input, select, textarea):focus-visible { outline-color: var(--theme-accent); }
-.home-dashboard { --home-card-max-height: 24rem; position: relative; z-index: 1; isolation: isolate; display: flex; flex-direction: column; min-height: calc(100dvh - var(--household-header-height)); background: transparent; }
-.dashboard.home-dashboard { width: 100%; padding-inline: 0; }
+:root:has(.home-dashboard), body:has(.home-dashboard) { overflow: clip; }
+body:has(.home-dashboard) { min-height: 0; }
+.home-dashboard {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--household-header-height));
+    background: transparent;
+}
+.dashboard.home-dashboard { width: 100%; padding: clamp(8px, 2dvh, 24px) 0; }
 .home-dashboard > * { position: relative; z-index: 1; }
 .home-dashboard-layout {
     --home-gutter: calc(var(--dashboard-side-padding) + max(0px, (100% - var(--dashboard-max-width)) / 2));
@@ -127,15 +137,30 @@
     --home-shortcuts-width: 148px;
     display: grid;
     flex: 1;
+    min-height: 0;
     grid-template-columns: var(--home-gutter) minmax(0, 1fr) max(var(--home-gutter), var(--home-rail-space));
+    grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
 }
 .home-dashboard-layout:has(> .homelab-shortcuts) { --home-rail-space: calc(var(--home-rail-width) + var(--home-rail-inset) + 10px); }
-.home-dashboard-content { grid-column: 2; display: flex; flex-direction: column; min-width: 0; }
-.home-dashboard .dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: auto; }
+.home-dashboard-content {
+    grid-column: 2;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) min(44%, 24rem);
+    gap: clamp(6px, 2dvh, 18px);
+    min-width: 0;
+    min-height: 0;
+}
+.home-dashboard .dashboard-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(6px, 2dvh, 18px);
+}
 .home-dashboard .dashboard-card {
     position: relative;
-    overflow: hidden;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     box-shadow: inset 4px 0 0 transparent, var(--panel-shadow);
     transition: box-shadow 160ms ease;
 }
