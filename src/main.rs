@@ -193,12 +193,39 @@ fn HouseholdLayout(show_home_previews: bool) -> Element {
     let theme = theme::use_household_theme();
     let mut account_open = use_signal(|| false);
     let session = use_context::<auth::Session>();
+    let home_focus = use_signal(|| None::<HomeFocus>);
+    #[cfg(target_arch = "wasm32")]
+    use_future(move || {
+        let mut home_focus = home_focus;
+        async move {
+            let Some(key) = home_focus_storage_key(session) else {
+                return;
+            };
+            let mut storage = document::eval(
+                r#"
+                const key = await dioxus.recv();
+                let saved = null;
+                try { saved = localStorage.getItem(key); } catch {}
+                dioxus.send(saved);
+                "#,
+            );
+            if storage.send(key).is_ok() {
+                if let Ok(Some(saved)) = storage.recv::<Option<HomeFocus>>().await {
+                    if home_focus.peek().is_none() {
+                        home_focus.set(Some(saved));
+                    }
+                }
+            }
+        }
+    });
     let mut signing_out = use_signal(|| false);
     let mut sign_out_failed = use_signal(|| false);
     let navigator = card_navigation::use_navigation();
     let is_admin = matches!(session.viewer(), Some(Ok(Some(viewer))) if viewer.is_admin());
     let view = match card_navigation::use_view() {
-        AppView::Login {} | AppView::Home {} => rsx! { Home { show_previews: show_home_previews } },
+        AppView::Login {} | AppView::Home {} => {
+            rsx! { Home { show_previews: show_home_previews, focus: home_focus } }
+        }
         AppView::Todos {} => rsx! { Todos {} },
         AppView::Shopping {} => rsx! { Shopping {} },
         AppView::Recipes {} => rsx! { Recipes {} },
@@ -266,7 +293,7 @@ fn HouseholdLayout(show_home_previews: bool) -> Element {
 }
 
 #[component]
-fn Home(show_previews: bool) -> Element {
+fn Home(show_previews: bool, focus: Signal<Option<HomeFocus>>) -> Element {
     let guest = auth::use_is_guest();
     rsx! {
         main { id: "main", class: "dashboard home-dashboard", tabindex: "-1", "data-navigation-page": "/",
@@ -274,7 +301,7 @@ fn Home(show_previews: bool) -> Element {
             Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
-                    HomeOverview { guest }
+                    HomeOverview { guest, focus }
                     div { class: "dashboard-grid",
                         TasksCard { show_preview: show_previews }
                         ShoppingCard { show_preview: show_previews }
@@ -293,7 +320,8 @@ fn Home(show_previews: bool) -> Element {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Copy, Default, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum HomeFocus {
     Glances,
     #[default]
@@ -311,10 +339,19 @@ impl HomeFocus {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+fn home_focus_storage_key(session: auth::Session) -> Option<String> {
+    let Some(Ok(Some(auth::Viewer::Member(member)))) = session.viewer() else {
+        return None;
+    };
+    Some(format!("lavemill:home-focus:{}", member.id))
+}
+
 #[component]
-fn HomeOverview(guest: bool) -> Element {
-    let mut focus = use_signal(HomeFocus::default);
-    let selected = focus();
+fn HomeOverview(guest: bool, mut focus: Signal<Option<HomeFocus>>) -> Element {
+    #[cfg(target_arch = "wasm32")]
+    let session = use_context::<auth::Session>();
+    let selected = focus().unwrap_or_default();
     let activity = (
         "activity",
         rsx! { activity::ActivitySection { active_only: selected == HomeFocus::Glances } },
@@ -342,7 +379,24 @@ fn HomeOverview(guest: bool) -> Element {
                         aria_label: label,
                         title: label,
                         aria_pressed: selected == mode,
-                        onclick: move |_| focus.set(mode),
+                        onclick: move |_| {
+                            focus.set(Some(mode));
+                            #[cfg(target_arch = "wasm32")]
+                            if let Some(key) = home_focus_storage_key(session) {
+                                spawn(async move {
+                                    let mut storage = document::eval(
+                                        r#"
+                                        const [key, mode] = await dioxus.recv();
+                                        try { localStorage.setItem(key, mode); } catch {}
+                                        dioxus.send(true);
+                                        "#,
+                                    );
+                                    if storage.send((key, mode.name())).is_ok() {
+                                        let _ = storage.recv::<bool>().await;
+                                    }
+                                });
+                            }
+                        },
                         HomeFocusIcon { mode }
                     }
                 }
