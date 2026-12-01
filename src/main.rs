@@ -293,7 +293,10 @@ impl HomeFocus {
 fn HomeOverview(guest: bool) -> Element {
     let mut focus = use_signal(HomeFocus::default);
     let selected = focus();
-    let activity = ("activity", rsx! { activity::ActivitySection {} });
+    let activity = (
+        "activity",
+        rsx! { activity::ActivitySection { active_only: selected == HomeFocus::Glances } },
+    );
     let glances = (
         "glances",
         rsx! { if !guest { host_stats::HomeHostStats {} } },
