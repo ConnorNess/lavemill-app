@@ -62,7 +62,6 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     aspect-ratio: 1;
     padding: 0;
     border: 0;
-    border-radius: 50%;
     background: transparent;
 }
 button.host-capacity-ring { width: 100%; cursor: pointer; }
@@ -70,13 +69,16 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
 .host-capacity-ring::before {
     position: absolute;
     inset: 0;
-    border-radius: inherit;
     background: conic-gradient(
         var(--theme-accent) var(--capacity-used, 0%),
         transparent 0 calc(100% - var(--capacity-free, 100%)),
         var(--panel-edge) 0
     );
-    mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    /* Trace the outer and inner hexagons to cut out the center. */
+    clip-path: polygon(evenodd,
+        50% 0%, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%, 50% 0%,
+        50% 7%, 87.24% 28.5%, 87.24% 71.5%, 50% 93%, 12.76% 71.5%, 12.76% 28.5%, 50% 7%
+    );
     content: "";
 }
 .host-capacity small { color: var(--theme-muted); font-weight: 400; }
