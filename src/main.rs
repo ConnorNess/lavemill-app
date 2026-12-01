@@ -252,12 +252,7 @@ fn Home() -> Element {
             Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
-                    div { class: "home-overview",
-                        activity::ActivitySection {}
-                        if !guest {
-                            host_stats::HomeHostStats {}
-                        }
-                    }
+                    HomeOverview { guest }
                     div { class: "dashboard-grid",
                         TasksCard {}
                         ShoppingCard {}
@@ -271,6 +266,64 @@ fn Home() -> Element {
                 if !guest {
                     homelab::Shortcuts {}
                 }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum HomeFocus {
+    Glances,
+    #[default]
+    Equal,
+    Activity,
+}
+
+impl HomeFocus {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Glances => "glances",
+            Self::Equal => "equal",
+            Self::Activity => "activity",
+        }
+    }
+}
+
+#[component]
+fn HomeOverview(guest: bool) -> Element {
+    let mut focus = use_signal(HomeFocus::default);
+    let selected = focus();
+    let activity = ("activity", rsx! { activity::ActivitySection {} });
+    let glances = (
+        "glances",
+        rsx! { if !guest { host_stats::HomeHostStats {} } },
+    );
+    let panels = if selected == HomeFocus::Equal {
+        [activity, glances]
+    } else {
+        [glances, activity]
+    };
+
+    rsx! {
+        div { class: "home-overview", "data-focus": selected.name(),
+            div { class: "home-focus-controls", role: "group", aria_label: "Home overview focus",
+                for (mode, symbol, label) in [
+                    (HomeFocus::Glances, ". -", "Focus Glances"),
+                    (HomeFocus::Equal, ". .", "Equal focus"),
+                    (HomeFocus::Activity, "- .", "Focus activity"),
+                ] {
+                    Button {
+                        class: "home-focus-button",
+                        aria_label: label,
+                        title: label,
+                        aria_pressed: selected == mode,
+                        onclick: move |_| focus.set(mode),
+                        "{symbol}"
+                    }
+                }
+            }
+            for (name, panel) in panels {
+                div { key: "{name}", class: "home-overview-{name}", {panel} }
             }
         }
     }

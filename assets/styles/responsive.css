@@ -35,6 +35,13 @@
     .todos-layout > .add-task-panel { grid-row: 1; align-self: stretch; }
 }
 
+@media (max-width: 600px) {
+    .home-overview { --compact-host-height: 4.5rem; }
+    .host-stats-panel { padding-inline: 8px; }
+    .home-overview[data-focus="activity"] .host-stats-panel { grid-template-columns: minmax(0, 1fr); padding-inline: 8px; }
+    .home-overview[data-focus="activity"] .host-capacities { grid-row: auto; grid-column: 1; }
+}
+
 @media (max-width: 420px) {
     :root { --household-header-height: 80px; }
     .header-inner, .dashboard { --dashboard-side-padding: 18px; }
