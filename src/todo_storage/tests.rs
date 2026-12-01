@@ -6,8 +6,11 @@ fn guest_snapshot_does_not_advance_overdue_recurring_tasks() {
     let path = directory.path().join("test.sqlite");
     crate::database::initialize(&path).unwrap();
     let mut db = crate::database::open(&path).unwrap();
-    db.execute_batch("INSERT INTO users VALUES (1, 'alex', 'Alex', 'One', 'test', 0);")
-        .unwrap();
+    db.execute_batch(
+        "INSERT INTO users (id, username, first_name, last_name, password_hash)
+         VALUES (1, 'alex', 'Alex', 'One', 'test');",
+    )
+    .unwrap();
     apply(
         &mut db,
         "2026-11-23".parse().unwrap(),
@@ -92,8 +95,8 @@ fn repeat_copies_one_description_at_a_time_and_keeps_edits_on_undo() {
     crate::database::initialize(&path).unwrap();
     let mut db = crate::database::open(&path).unwrap();
     db.execute_batch(
-        "INSERT INTO users VALUES (1, 'alex', 'Alex', 'One', 'test', 0),
-                                  (2, 'sam', 'Sam', 'Two', 'test', 0);",
+        "INSERT INTO users (id, username, first_name, last_name, password_hash)
+         VALUES (1, 'alex', 'Alex', 'One', 'test'), (2, 'sam', 'Sam', 'Two', 'test');",
     )
     .unwrap();
     let monday = "2026-11-23".parse().unwrap();
@@ -162,7 +165,8 @@ fn edits_open_repeats_and_preserves_history_when_rescheduling() {
     crate::database::initialize(&path).unwrap();
     let mut db = crate::database::open(&path).unwrap();
     db.execute(
-        "INSERT INTO users VALUES (1, 'alex', 'Alex', 'One', 'test', 0)",
+        "INSERT INTO users (id, username, first_name, last_name, password_hash)
+         VALUES (1, 'alex', 'Alex', 'One', 'test')",
         [],
     )
     .unwrap();
@@ -278,7 +282,8 @@ fn deleting_a_repeat_removes_open_tasks_and_keeps_history_closed() {
     crate::database::initialize(&path).unwrap();
     let mut db = crate::database::open(&path).unwrap();
     db.execute(
-        "INSERT INTO users VALUES (1, 'alex', 'Alex', 'One', 'test', 0)",
+        "INSERT INTO users (id, username, first_name, last_name, password_hash)
+         VALUES (1, 'alex', 'Alex', 'One', 'test')",
         [],
     )
     .unwrap();
@@ -323,7 +328,8 @@ fn catch_up_keeps_only_the_latest_miss_and_expires_it_on_day_seven() {
     crate::database::initialize(&path).unwrap();
     let mut db = crate::database::open(&path).unwrap();
     db.execute(
-        "INSERT INTO users VALUES (1, 'alex', 'Alex', 'One', 'test', 0)",
+        "INSERT INTO users (id, username, first_name, last_name, password_hash)
+         VALUES (1, 'alex', 'Alex', 'One', 'test')",
         [],
     )
     .unwrap();

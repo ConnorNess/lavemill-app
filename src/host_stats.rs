@@ -103,6 +103,36 @@ async fn synology_stats() -> Result<Option<Snapshot>, ServerFnError> {
     server::member_snapshot().await
 }
 
+#[get("/api/homelab/host-stats-visibility")]
+async fn host_stats_visibility() -> Result<bool, ServerFnError> {
+    let member = crate::auth::require_member()?;
+    crate::auth::server::run_blocking(move || {
+        crate::auth::server::connection()?
+            .query_row(
+                "SELECT show_host_stats FROM users WHERE id = ?1",
+                [member.id],
+                |row| row.get(0),
+            )
+            .map_err(crate::accounts::database_error)
+    })
+    .await
+    .map_err(ServerFnError::new)
+}
+
+#[component]
+pub(super) fn HomeHostStats() -> Element {
+    let visibility = use_server_future(host_stats_visibility)?;
+    if !matches!(visibility.read().as_ref(), Some(Ok(true))) {
+        return rsx! {};
+    }
+    rsx! {
+        div { class: "home-host-stats",
+            HostPanel { host: Host::Mint }
+            HostPanel { host: Host::Synology }
+        }
+    }
+}
+
 #[component]
 pub(super) fn HostPanel(host: Host) -> Element {
     let snapshot = use_signal(|| None::<Snapshot>);

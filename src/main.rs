@@ -255,10 +255,7 @@ fn Home() -> Element {
                     div { class: "home-overview",
                         activity::ActivitySection {}
                         if !guest {
-                            div { class: "home-host-stats",
-                                host_stats::HostPanel { host: host_stats::Host::Mint }
-                                host_stats::HostPanel { host: host_stats::Host::Synology }
-                            }
+                            host_stats::HomeHostStats {}
                         }
                     }
                     div { class: "dashboard-grid",
