@@ -73,7 +73,7 @@ pub(super) fn ShoppingCard(show_preview: bool) -> Element {
 
 #[component]
 fn ShoppingCardPreview() -> Element {
-    let initial = use_server_future(list_shopping)?;
+    let initial = use_resource(list_shopping);
     let actions = use_shopping_actions();
     use_context_provider(|| actions);
     let initial = initial.read();

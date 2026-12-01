@@ -72,7 +72,7 @@ fn shortcut_url(value: &str) -> Option<String> {
 
 #[component]
 pub fn Shortcuts() -> Element {
-    let shortcuts = use_server_future(shortcuts)?;
+    let shortcuts = use_resource(shortcuts);
     let shortcuts = shortcuts.read();
     let Some(Ok(links)) = shortcuts.as_ref() else {
         return rsx! {};

@@ -224,14 +224,14 @@ pub fn CalendarCard(show_preview: bool) -> Element {
 
 #[component]
 fn CalendarCardPreview() -> Element {
-    let agenda = use_server_future(shared_agenda)?;
+    let agenda = use_resource(shared_agenda);
     let agenda = agenda.read();
     rsx! {
         CardHeading {
             icon: "calendar",
             title: "Shared Calendar",
             id: "calendar-title",
-            count: "This week",
+            count: if agenda.is_some() { "This week" } else { "" },
         }
         div { class: "card-body agenda",
             match agenda.as_ref() {
@@ -279,7 +279,7 @@ fn CalendarCardPreview() -> Element {
                     Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
                 },
                 None => rsx! {
-                    p { "Loading the shared calendar…" }
+                    Notice { kind: NoticeKind::Status, "Loading the shared calendar…" }
                 },
             }
         }

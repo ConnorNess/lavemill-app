@@ -144,7 +144,7 @@ async fn host_stats_visibility() -> Result<HostAvailability, ServerFnError> {
 
 #[component]
 pub(super) fn HomeHostStats() -> Element {
-    let visibility = use_server_future(host_stats_visibility)?;
+    let visibility = use_resource(host_stats_visibility);
     let visibility = visibility.read();
     let Some(Ok(hosts)) = visibility.as_ref() else {
         return rsx! {};

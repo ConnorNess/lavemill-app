@@ -206,7 +206,7 @@ pub(super) fn TasksCard(show_preview: bool) -> Element {
 
 #[component]
 fn TasksCardPreview() -> Element {
-    let data = use_server_future(list_tasks)?;
+    let data = use_resource(list_tasks);
     let mut refreshed = use_signal(|| None::<Tasks>);
     let mut pending = use_signal(|| false);
     let mut refresh_failed = use_signal(|| false);
@@ -263,7 +263,9 @@ fn TasksCardPreview() -> Element {
         });
     });
     rsx! {
-        CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: format!("{open} open") }
+        CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title",
+            count: current.map(|_| format!("{open} open")).unwrap_or_default(),
+        }
         div { class: "card-body",
             if refresh_failed() {
                 Notice { kind: NoticeKind::Error, "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
@@ -283,7 +285,7 @@ fn TasksCardPreview() -> Element {
             } else if matches!(result.as_ref(), Some(Err(_))) {
                 Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." }
             } else {
-                p { "Loading tasks…" }
+                Notice { kind: NoticeKind::Status, "Loading tasks…" }
             }
         }
     }
