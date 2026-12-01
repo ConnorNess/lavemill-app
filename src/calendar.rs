@@ -191,82 +191,99 @@ fn calendar_context() -> Result<
 }
 
 #[component]
-pub fn CalendarNoAccess() -> Element {
+pub fn CalendarNoAccess(show_preview: bool) -> Element {
+    let icon = if show_preview { "calendar" } else { "lock" };
     rsx! {
         Panel { style: PanelStyle::Dashboard, class: "calendar-no-access", aria_labelledby: "calendar-title",
             CardHeading {
-                icon: "calendar", title: "Shared Calendar", id: "calendar-title", count: String::new(),
+                icon,
+                title: "Shared Calendar", id: "calendar-title", count: String::new(),
             }
-            div { class: "card-body",
-                span { class: "activity-empty", "NO ACCESS" }
+            if show_preview {
+                div { class: "card-body",
+                    span { class: "activity-empty", "NO ACCESS" }
+                }
+            } else {
+                span { class: "sr-only", "Guests cannot open the shared calendar." }
             }
         }
     }
 }
 
 #[component]
-pub fn CalendarCard() -> Element {
-    let agenda = use_server_future(shared_agenda)?;
-    let agenda = agenda.read();
+pub fn CalendarCard(show_preview: bool) -> Element {
     rsx! {
         crate::card_navigation::HomeCard {
             to: AppView::Calendar { view: None, date: None, notice: None },
             label: "Open shared calendar", heading: "calendar-title",
-            CardHeading {
-                icon: "calendar",
-                title: "Shared Calendar",
-                id: "calendar-title",
-                count: "This week",
+            if show_preview {
+                CalendarCardPreview {}
+            } else {
+                CardHeading { icon: "calendar", title: "Shared Calendar", id: "calendar-title", count: String::new() }
             }
-            div { class: "card-body agenda",
-                match agenda.as_ref() {
-                    Some(Ok(Some(agenda))) => rsx! {
-                        if agenda.incomplete {
-                            Notice { kind: NoticeKind::Status, "Some shared calendars could not be loaded." }
+        }
+    }
+}
+
+#[component]
+fn CalendarCardPreview() -> Element {
+    let agenda = use_server_future(shared_agenda)?;
+    let agenda = agenda.read();
+    rsx! {
+        CardHeading {
+            icon: "calendar",
+            title: "Shared Calendar",
+            id: "calendar-title",
+            count: "This week",
+        }
+        div { class: "card-body agenda",
+            match agenda.as_ref() {
+                Some(Ok(Some(agenda))) => rsx! {
+                    if agenda.incomplete {
+                        Notice { kind: NoticeKind::Status, "Some shared calendars could not be loaded." }
+                    }
+                    if !agenda.has_shared_calendars {
+                        p { "Your household hasn’t shared a calendar yet." }
+                        crate::card_navigation::NavigationLink {
+                            to: AppView::Calendar {
+                                view: None,
+                                date: None,
+                                notice: Some("manage".into()),
+                            },
+                            "Connect a calendar"
                         }
-                        if !agenda.has_shared_calendars {
-                            p { "Your household hasn’t shared a calendar yet." }
-                            crate::card_navigation::NavigationLink {
-                                to: AppView::Calendar {
-                                    view: None,
-                                    date: None,
-                                    notice: Some("manage".into()),
-                                },
-                                "Connect a calendar"
+                    } else if agenda.days.is_empty() && !agenda.incomplete {
+                        p { "No shared events this week." }
+                    }
+                    for day in &agenda.days {
+                        section { key: "{day.date}", class: "agenda-group",
+                            Heading { level: HeadingLevel::Subsection, class: "agenda-date",
+                                "{day.label}"
+                                span { "{day.date}" }
                             }
-                        } else if agenda.days.is_empty() && !agenda.incomplete {
-                            p { "No shared events this week." }
-                        }
-                        for day in &agenda.days {
-                            section { key: "{day.date}", class: "agenda-group",
-                                Heading { level: HeadingLevel::Subsection, class: "agenda-date",
-                                    "{day.label}"
-                                    span { "{day.date}" }
-                                }
-                                ul { class: "item-list",
-                                    for (index , entry) in day.entries.iter().enumerate() {
-                                        li { key: "{index}", class: "agenda-row",
-                                            span { class: "agenda-marker", aria_hidden: "true" }
-                                            div { class: "row-copy",
-                                                span { class: "row-title", "{entry.title}" }
-                                                span { class: "row-note", "{entry.when}" }
-                                            }
+                            ul { class: "item-list",
+                                for (index , entry) in day.entries.iter().enumerate() {
+                                    li { key: "{index}", class: "agenda-row",
+                                        span { class: "agenda-marker", aria_hidden: "true" }
+                                        div { class: "row-copy",
+                                            span { class: "row-title", "{entry.title}" }
+                                            span { class: "row-note", "{entry.when}" }
                                         }
                                     }
                                 }
                             }
                         }
-                    },
-                    Some(Ok(None)) => rsx! {
-                        p { "Calendar linking is unavailable on this server." }
-                    },
-                    Some(Err(_)) => rsx! {
-                        Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
-                    },
-                    None => rsx! {
-                        p { "Loading the shared calendar…" }
-                    },
-                }
+                    }
+                },
+                Some(Ok(None)) => rsx! {
+                    p { "Calendar linking is unavailable on this server." }
+                },
+                Some(Err(_)) => rsx! {
+                    Notice { kind: NoticeKind::Alert, "Could not load the shared calendar. Reload to try again." }
+                },
+                None => rsx! {
+                    p { "Loading the shared calendar…" }
+                },
             }
         }
     }

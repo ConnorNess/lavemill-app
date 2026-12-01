@@ -1,4 +1,4 @@
-use super::{Load, Readings, RefreshTime, Snapshot, VolumeUsage};
+use super::{Readings, RefreshTime, Snapshot, VolumeUsage};
 use dioxus::{fullstack::FullstackContext, prelude::ServerFnError};
 use reqwest::{Client, Url};
 use serde::{de::DeserializeOwned, Deserialize};
@@ -51,6 +51,10 @@ pub(super) async fn member_snapshot() -> Result<Option<Snapshot>, ServerFnError>
 }
 
 impl Glances {
+    pub(crate) fn is_configured(&self) -> bool {
+        !matches!(self, Self::Unconfigured)
+    }
+
     pub(crate) fn configured(variable: &str, volume_mount: Option<&'static str>) -> Self {
         let setting = std::env::var(variable).unwrap_or_default();
         let base = setting.trim();
@@ -111,21 +115,15 @@ impl Connection {
                 return snapshot.clone();
             }
         }
-        let (cpu, memory, load, uptime, volume) = tokio::join!(
+        let (cpu, memory, uptime, volume) = tokio::join!(
             self.get::<Cpu>("cpu"),
             self.get::<Memory>("mem"),
-            self.get::<Load>("load"),
             self.get::<String>("uptime"),
             self.volume_usage(),
         );
         let readings = Readings {
             cpu: cpu.map(|cpu| cpu.total).filter(valid_percent),
             memory: memory.map(|memory| memory.percent).filter(valid_percent),
-            load: load.filter(|load| {
-                [load.min1, load.min5, load.min15]
-                    .into_iter()
-                    .all(|value| value.is_finite() && value >= 0.0)
-            }),
             uptime: uptime.filter(|uptime| !uptime.trim().is_empty()),
             volume,
         };
@@ -166,7 +164,6 @@ fn valid_percent(value: &f64) -> bool {
 fn update_snapshot(readings: Readings, previous: Option<&Snapshot>) -> Snapshot {
     if readings.cpu.is_none()
         && readings.memory.is_none()
-        && readings.load.is_none()
         && readings.uptime.is_none()
         && readings.volume.is_none()
     {
@@ -243,10 +240,6 @@ mod tests {
     const HOST_RESPONSES: &[(&str, &str)] = &[
         ("cpu", r#"{"total":14.5,"cpucore":8}"#),
         ("mem", r#"{"percent":17.5}"#),
-        (
-            "load",
-            r#"{"min1":0.11,"min5":1.25,"min15":9.0,"cpucore":8}"#,
-        ),
         ("uptime", "invalid JSON"),
     ];
 
@@ -257,10 +250,6 @@ mod tests {
         fixture.join().unwrap();
         assert_eq!(current.readings.cpu, Some(14.5));
         assert_eq!(current.readings.memory, Some(17.5));
-        let load = current.readings.load.as_ref().unwrap();
-        assert_eq!(load.capacity(), Some(8));
-        assert_eq!(load.display_average(load.min1), "0.11 (1.4%)");
-        assert_eq!(load.display_average(load.min15), "9.00 (112.5%)");
         assert!(current.readings.uptime.is_none());
         assert!(!connection.snapshot().await.unreachable);
         connection.cache.lock().await.as_mut().unwrap().0 -= CACHE_TTL;
@@ -281,10 +270,6 @@ mod tests {
             &[
                 ("cpu", r#"{"total":25}"#),
                 ("mem", r#"{"percent":50}"#),
-                (
-                    "load",
-                    r#"{"min1":0.5,"min5":0.25,"min15":0.1,"cpucore":4}"#,
-                ),
                 ("uptime", r#""4 days, 8:00:00""#),
                 (
                     "fs",
@@ -302,6 +287,10 @@ mod tests {
         assert_eq!(original_mint.readings.cpu, Some(14.5));
         assert!(original_mint.readings.volume.is_none());
         assert_eq!(original_nas.readings.cpu, Some(25.0));
+        assert_eq!(
+            original_nas.readings.uptime.as_deref(),
+            Some("4 days, 8:00:00")
+        );
         let volume = original_nas.readings.volume.unwrap();
         assert_eq!(
             (volume.used, volume.free, volume.size, volume.percent),
@@ -327,7 +316,6 @@ mod tests {
             &[
                 ("cpu", r#"{"total":25}"#),
                 ("mem", r#"{"percent":50}"#),
-                ("load", "null"),
                 ("uptime", "null"),
                 (
                     "fs",

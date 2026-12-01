@@ -1,5 +1,6 @@
 use crate::ui::{
-    Button, ButtonStyle, Heading, HeadingLevel, InputKind, Notice, NoticeKind, Panel, TextField,
+    Button, ButtonStyle, Checkbox, CheckboxStyle, Heading, HeadingLevel, InputKind, Notice,
+    NoticeKind, Panel, TextField,
 };
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,7 @@ struct User {
     first_name: String,
     last_name: String,
     is_admin: bool,
+    show_host_stats: bool,
     plex_profile_id: Option<i64>,
     steam_id: Option<String>,
 }
@@ -28,7 +30,7 @@ async fn list_users() -> Result<Vec<User>, ServerFnError> {
         let db = crate::auth::server::connection()?;
         let mut query = db
             .prepare(
-                "SELECT users.id, username, first_name, last_name, is_admin,
+                "SELECT users.id, username, first_name, last_name, is_admin, show_host_stats,
                         plex.external_profile_id, CAST(steam.external_profile_id AS TEXT)
                  FROM users
                  LEFT JOIN activity_profile_links AS plex
@@ -46,8 +48,9 @@ async fn list_users() -> Result<Vec<User>, ServerFnError> {
                     first_name: row.get(2)?,
                     last_name: row.get(3)?,
                     is_admin: row.get(4)?,
-                    plex_profile_id: row.get(5)?,
-                    steam_id: row.get(6)?,
+                    show_host_stats: row.get(5)?,
+                    plex_profile_id: row.get(6)?,
+                    steam_id: row.get(7)?,
                 })
             })
             .map_err(crate::accounts::database_error)?;
@@ -118,6 +121,28 @@ enum CreateUser {
     Invalid(String),
 }
 
+#[post("/api/users/home-host-stats")]
+async fn save_host_stats_visibility(
+    id: i64,
+    visible: bool,
+) -> Result<Option<String>, ServerFnError> {
+    require_admin()?;
+    let result = crate::auth::server::run_blocking(move || {
+        let changed = crate::auth::server::connection()?
+            .execute(
+                "UPDATE users SET show_host_stats = ?1 WHERE id = ?2",
+                rusqlite::params![visible, id],
+            )
+            .map_err(crate::accounts::database_error)?;
+        if changed == 0 {
+            return Err("User not found.");
+        }
+        Ok(())
+    })
+    .await;
+    Ok(result.err().map(str::to_owned))
+}
+
 #[post("/api/users/create")]
 async fn create_user(
     username: String,
@@ -129,12 +154,12 @@ async fn create_user(
     let result = crate::auth::server::run_blocking(move || {
         let (username, first, last) = crate::accounts::details(&username, &first, &last)?;
         let hash = crate::accounts::hash_password(&password)?;
-        let id = crate::auth::server::connection()?.query_row(
-            "INSERT INTO users (username, first_name, last_name, password_hash) VALUES (?1, ?2, ?3, ?4) RETURNING id",
+        let (id, show_host_stats) = crate::auth::server::connection()?.query_row(
+            "INSERT INTO users (username, first_name, last_name, password_hash) VALUES (?1, ?2, ?3, ?4) RETURNING id, show_host_stats",
             rusqlite::params![username, first, last, hash],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         ).map_err(crate::accounts::save_error)?;
-        Ok(User { id, username, first_name: first, last_name: last, is_admin: false, plex_profile_id: None, steam_id: None })
+        Ok(User { id, username, first_name: first, last_name: last, is_admin: false, show_host_stats, plex_profile_id: None, steam_id: None })
     }).await;
     Ok(match result {
         Ok(user) => CreateUser::Created(user),
@@ -277,6 +302,7 @@ pub fn Users() -> Element {
                                         section {
                                             Heading { level: HeadingLevel::Subsection, "Account details" }
                                             UserDetails { user: user.clone(), on_created: |_| {} }
+                                            HostStatsPreference { id: user.id, visible: user.show_host_stats }
                                         }
                                         section { class: "user-profiles",
                                             Heading { level: HeadingLevel::Subsection, "Linked profiles" }
@@ -399,6 +425,37 @@ fn UserDetails(#[props(default)] user: Option<User>, on_created: EventHandler<Us
             }
             Button { style: ButtonStyle::Primary, submit: true, disabled: submission.disabled(),
                 if id.is_some() { "Save details" } else { "Add user" }
+            }
+            FormNotice { notice: (submission.notice)() }
+        }
+    }
+}
+
+#[component]
+fn HostStatsPreference(id: i64, visible: bool) -> Element {
+    let submission = use_form_submission();
+    let directory = use_context::<UserDirectory>();
+    let mut revision = use_signal(|| 0);
+
+    rsx! {
+        div { onmounted: move |_| submission.mounted(),
+            Checkbox {
+                checked: visible,
+                disabled: submission.disabled(),
+                revision: revision(),
+                style: CheckboxStyle::Labelled,
+                on_change: move |checked: bool| async move {
+                    if !submission.begin() { return; }
+                    let result = save_host_stats_visibility(id, checked).await;
+                    if matches!(result, Ok(None)) {
+                        directory.update(id, |user| user.show_host_stats = checked);
+                    } else {
+                        revision += 1;
+                    }
+                    submission.finish();
+                    submission.report(result, "Homepage preference saved.");
+                },
+                "Show Mint and NAS stats on Home"
             }
             FormNotice { notice: (submission.notice)() }
         }

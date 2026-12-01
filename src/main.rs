@@ -100,6 +100,8 @@ const SHOPPING_CSS: Asset = asset!("/assets/styles/shopping.css");
 const RESPONSIVE_CSS: Asset = asset!("/assets/styles/responsive.css");
 const FONT_ASSETS: Asset = asset!("/assets/fonts", AssetOptions::folder());
 const CARD_NAVIGATION: Asset = asset!("/assets/card-navigation.js");
+const HOST_STATS_INTRO: Asset = asset!("/assets/host-stats-intro.js");
+const HOME_FOCUS: Asset = asset!("/assets/home-focus.js");
 
 fn main() {
     #[cfg(feature = "server")]
@@ -138,8 +140,26 @@ fn main() {
 fn App() -> Element {
     let session = auth::Session::provide(use_server_future(auth::current_viewer)?);
     card_navigation::provide(session);
+    let mobile_viewport = use_signal(|| None::<bool>);
+    #[cfg(target_arch = "wasm32")]
+    use_future(move || {
+        let mut mobile_viewport = mobile_viewport;
+        async move {
+            let mut viewport = document::eval(
+                r#"
+                const mobile = matchMedia("(max-width: 899px)");
+                const update = () => dioxus.send(mobile.matches);
+                mobile.addEventListener("change", update);
+                update();
+                "#,
+            );
+            while let Ok(mobile) = viewport.recv::<bool>().await {
+                mobile_viewport.set(Some(mobile));
+            }
+        }
+    });
     let view = match session.viewer() {
-        Some(Ok(Some(_))) => rsx! { HouseholdLayout {} },
+        Some(Ok(Some(_))) => rsx! { HouseholdLayout { mobile_viewport: mobile_viewport() } },
         Some(Ok(None)) => rsx! { Login {} },
         Some(Err(_)) => {
             rsx! { main { class: "dashboard", Notice { kind: NoticeKind::Alert, "Could not check your session. Reload to try again." } } }
@@ -161,22 +181,51 @@ fn App() -> Element {
         document::Link { rel: "stylesheet", href: SHOPPING_CSS }
         document::Link { rel: "stylesheet", href: RESPONSIVE_CSS }
         document::Script { src: CARD_NAVIGATION, defer: true }
+        document::Script { src: HOST_STATS_INTRO, defer: true }
+        document::Script { src: HOME_FOCUS, defer: true }
         {view}
     }
 }
 
 #[component]
-fn HouseholdLayout() -> Element {
+fn HouseholdLayout(mobile_viewport: Option<bool>) -> Element {
     use_context_provider(|| Signal::new(None::<shopping::RemovedItem>));
     let theme = theme::use_household_theme();
     let mut account_open = use_signal(|| false);
     let session = use_context::<auth::Session>();
+    let home_focus = use_signal(|| None::<HomeFocus>);
+    #[cfg(target_arch = "wasm32")]
+    use_future(move || {
+        let mut home_focus = home_focus;
+        async move {
+            let Some(key) = home_focus_storage_key(session) else {
+                return;
+            };
+            let mut storage = document::eval(
+                r#"
+                const key = await dioxus.recv();
+                let saved = null;
+                try { saved = localStorage.getItem(key); } catch {}
+                dioxus.send(saved);
+                "#,
+            );
+            if storage.send(key).is_ok() {
+                if let Ok(Some(saved)) = storage.recv::<Option<HomeFocus>>().await {
+                    if home_focus.peek().is_none() {
+                        home_focus.set(Some(saved));
+                    }
+                }
+            }
+        }
+    });
     let mut signing_out = use_signal(|| false);
     let mut sign_out_failed = use_signal(|| false);
     let navigator = card_navigation::use_navigation();
     let is_admin = matches!(session.viewer(), Some(Ok(Some(viewer))) if viewer.is_admin());
     let view = match card_navigation::use_view() {
-        AppView::Login {} | AppView::Home {} => rsx! { Home {} },
+        AppView::Login {} | AppView::Home {} => {
+            rsx! { Home { mobile_viewport, focus: home_focus } }
+        }
         AppView::Todos {} => rsx! { Todos {} },
         AppView::Shopping {} => rsx! { Shopping {} },
         AppView::Recipes {} => rsx! { Recipes {} },
@@ -244,36 +293,155 @@ fn HouseholdLayout() -> Element {
 }
 
 #[component]
-fn Home() -> Element {
+fn Home(mobile_viewport: Option<bool>, focus: Signal<Option<HomeFocus>>) -> Element {
     let guest = auth::use_is_guest();
+    let show_previews = mobile_viewport == Some(false);
+    let default_focus = if mobile_viewport == Some(true) && !guest {
+        HomeFocus::Activity
+    } else {
+        HomeFocus::default()
+    };
     rsx! {
         main { id: "main", class: "dashboard home-dashboard", tabindex: "-1", "data-navigation-page": "/",
             document::Title { "Lavemill · Home" }
             Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
-                    div { class: "home-overview",
-                        activity::ActivitySection {}
-                        if !guest {
-                            div { class: "home-host-stats",
-                                host_stats::HostPanel { host: host_stats::Host::Mint }
-                                host_stats::HostPanel { host: host_stats::Host::Synology }
-                            }
-                        }
-                    }
+                    HomeOverview { guest, focus, default_focus }
                     div { class: "dashboard-grid",
-                        TasksCard {}
-                        ShoppingCard {}
+                        TasksCard { show_preview: show_previews }
+                        ShoppingCard { show_preview: show_previews }
                         if guest {
-                            calendar::CalendarNoAccess {}
+                            calendar::CalendarNoAccess { show_preview: show_previews }
                         } else {
-                            CalendarCard {}
+                            CalendarCard { show_preview: show_previews }
                         }
                     }
                 }
                 if !guest {
                     homelab::Shortcuts {}
                 }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum HomeFocus {
+    Glances,
+    #[default]
+    Equal,
+    Activity,
+}
+
+impl HomeFocus {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Glances => "glances",
+            Self::Equal => "equal",
+            Self::Activity => "activity",
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn home_focus_storage_key(session: auth::Session) -> Option<String> {
+    let Some(Ok(Some(auth::Viewer::Member(member)))) = session.viewer() else {
+        return None;
+    };
+    Some(format!("lavemill:home-focus:{}", member.id))
+}
+
+#[component]
+fn HomeOverview(
+    guest: bool,
+    mut focus: Signal<Option<HomeFocus>>,
+    default_focus: HomeFocus,
+) -> Element {
+    #[cfg(target_arch = "wasm32")]
+    let session = use_context::<auth::Session>();
+    #[cfg(target_arch = "wasm32")]
+    use_effect(|| {
+        document::eval(
+            r#"
+            document.documentElement.dataset.homeFocusReady = "";
+            window.lavemillApplyPendingHomeFocus?.();
+            "#,
+        );
+    });
+    let selected = focus().unwrap_or(default_focus);
+    let activity = (
+        "activity",
+        rsx! { activity::ActivitySection { active_only: selected == HomeFocus::Glances } },
+    );
+    let glances = (
+        "glances",
+        rsx! { if !guest { host_stats::HomeHostStats {} } },
+    );
+    let panels = if selected == HomeFocus::Equal {
+        [activity, glances]
+    } else {
+        [glances, activity]
+    };
+
+    rsx! {
+        div { class: "home-overview", "data-focus": selected.name(),
+            div { class: "home-focus-controls", role: "group", aria_label: "Home overview focus",
+                for (mode, label) in [
+                    (HomeFocus::Glances, "Focus Glances"),
+                    (HomeFocus::Equal, "Equal focus"),
+                    (HomeFocus::Activity, "Focus activity"),
+                ] {
+                    Button {
+                        class: "home-focus-button",
+                        value: mode.name(),
+                        aria_label: label,
+                        title: label,
+                        aria_pressed: selected == mode,
+                        onclick: move |_| {
+                            focus.set(Some(mode));
+                            #[cfg(target_arch = "wasm32")]
+                            if let Some(key) = home_focus_storage_key(session) {
+                                spawn(async move {
+                                    let mut storage = document::eval(
+                                        r#"
+                                        const [key, mode] = await dioxus.recv();
+                                        try { localStorage.setItem(key, mode); } catch {}
+                                        dioxus.send(true);
+                                        "#,
+                                    );
+                                    if storage.send((key, mode.name())).is_ok() {
+                                        let _ = storage.recv::<bool>().await;
+                                    }
+                                });
+                            }
+                        },
+                        HomeFocusIcon { mode }
+                    }
+                }
+            }
+            for (name, panel) in panels {
+                div { key: "{name}", class: "home-overview-{name}", {panel} }
+            }
+        }
+    }
+}
+
+#[component]
+fn HomeFocusIcon(mode: HomeFocus) -> Element {
+    let panes = match mode {
+        HomeFocus::Glances => [(2, 2, 16, 7), (2, 11, 16, 3)],
+        HomeFocus::Equal => [(2, 2, 7, 12), (11, 2, 7, 12)],
+        HomeFocus::Activity => [(2, 2, 16, 3), (2, 7, 16, 7)],
+    };
+    rsx! {
+        svg {
+            width: "18", height: "15", view_box: "0 0 20 16",
+            fill: "none", stroke: "currentColor", stroke_width: "1.25",
+            "aria-hidden": "true", "focusable": "false",
+            for (x, y, width, height) in panes {
+                rect { x: "{x}", y: "{y}", width: "{width}", height: "{height}", rx: "1" }
             }
         }
     }

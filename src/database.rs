@@ -25,6 +25,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (12, include_str!("migrations/012_retired_todo_series.sql")),
     (13, include_str!("migrations/013_todo_miss_retention.sql")),
     (14, include_str!("migrations/014_guest_sessions.sql")),
+    (15, include_str!("migrations/015_home_host_stats.sql")),
 ];
 
 pub fn initialize(path: &Path) -> Result<()> {

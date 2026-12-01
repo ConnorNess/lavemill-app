@@ -128,6 +128,17 @@ pub(super) async fn guard(
                     if let Some(glances) = glances {
                         request.extensions_mut().insert(glances.clone());
                     }
+                    if matches!(
+                        request.uri().path(),
+                        "/" | "/api/homelab/host-stats-visibility"
+                    ) {
+                        request
+                            .extensions_mut()
+                            .insert(crate::host_stats::HostAvailability {
+                                mint: state.mint.is_configured(),
+                                synology: state.synology.is_configured(),
+                            });
+                    }
                 }
                 request.extensions_mut().insert(viewer);
                 request.extensions_mut().insert(state.tautulli.clone());
@@ -171,6 +182,7 @@ fn classifies_request_paths() {
         ("/api/homelab/shortcuts", HouseholdApi),
         ("/api/homelab/mint", HouseholdApi),
         ("/api/homelab/synology", HouseholdApi),
+        ("/api/homelab/host-stats-visibility", HouseholdApi),
         ("/api/homelab-extra/shortcuts", Other),
         ("/api/todos-extra", Other),
         ("/api/calendar/view", Calendar),
@@ -223,6 +235,7 @@ fn guests_can_only_read_allowed_pages_and_apis() {
         (Method::GET, "/api/homelab/shortcuts"),
         (Method::GET, "/api/homelab/mint"),
         (Method::GET, "/api/homelab/synology"),
+        (Method::GET, "/api/homelab/host-stats-visibility"),
     ] {
         let denied = RequestKind::classify(path)
             .guest_denial(path, &method)

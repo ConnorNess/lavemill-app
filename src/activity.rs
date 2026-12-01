@@ -169,7 +169,7 @@ fn plex_status(
 }
 
 #[component]
-pub(super) fn ActivitySection() -> Element {
+pub(super) fn ActivitySection(#[props(default)] active_only: bool) -> Element {
     let initial = use_server_future(user_activity)?;
     let refreshed = use_signal(|| None::<ActivitySnapshot>);
     let refresh_failed = use_signal(|| false);
@@ -192,15 +192,22 @@ pub(super) fn ActivitySection() -> Element {
     });
     let initial = initial.read();
     let refreshed = refreshed.read();
-    let Some(snapshot) = refreshed
+    let snapshot = refreshed
         .as_ref()
-        .or_else(|| initial.as_ref()?.as_ref().ok())
-    else {
+        .or_else(|| initial.as_ref()?.as_ref().ok());
+    let refresh_failed = refresh_failed();
+    let has_activity = |row: &ActivityRow| !refresh_failed && !row.activities.is_empty();
+    let mut rows = snapshot
+        .into_iter()
+        .flat_map(|snapshot| &snapshot.rows)
+        .filter(|row| !active_only || has_activity(row))
+        .peekable();
+    if snapshot.is_none() || (active_only && rows.peek().is_none()) {
         return rsx! {
             section { class: "activity-section", aria_labelledby: "user-activity-heading",
                 Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
                 Notice { kind: NoticeKind::Status, class: "activity-placeholder",
-                    if initial.is_some() {
+                    if initial.is_some() || snapshot.is_some() {
                         span { class: "activity-empty", "NO ACTIVITY" }
                     } else {
                         "Loading activity…"
@@ -208,15 +215,15 @@ pub(super) fn ActivitySection() -> Element {
                 }
             }
         };
-    };
+    }
     rsx! {
         section { class: "activity-section", aria_labelledby: "user-activity-heading",
             Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
             ul { class: "activity-list", tabindex: "0", aria_labelledby: "user-activity-heading",
-                for row in &snapshot.rows {
+                for row in rows {
                     li { class: "activity-person", key: "{row.member_id}",
                         strong { class: "activity-person-name", "{row.name}" }
-                        if refresh_failed() || row.activities.is_empty() {
+                        if !has_activity(row) {
                             span { class: "activity-empty", "NO ACTIVITY" }
                         } else {
                             ul { class: "activity-stream", aria_label: "{row.name} activity",

@@ -169,23 +169,25 @@ pub(super) fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                                     },
                                     "Cancel"
                                 }
-                                Button { style: ButtonStyle::Secondary, class: "repeat-delete-button", disabled: pending(),
+                                Button { style: ButtonStyle::Destructive, disabled: pending(),
                                     onclick: move |_| submit.call(Change::DeleteRepeat { id }), "Delete repeat"
                                 }
                             }
                         }
                     } else {
                         div { class: "repeat-actions",
-                            Button { style: ButtonStyle::Secondary, disabled: pending(),
+                            Button { style: ButtonStyle::Icon, class: "task-icon-button", disabled: pending(),
                                 aria_label: "Edit repeat for {task.title}",
+                                title: "Edit repeat",
                                 onclick: move |_| {
                                     error.set(String::new());
                                     editing_repeat.set(true);
                                 },
-                                "Edit repeat"
+                                crate::Icon { kind: "pencil" }
                             }
-                            Button { style: ButtonStyle::Secondary, class: "repeat-delete-button", disabled: pending(),
+                            Button { style: ButtonStyle::Icon, class: "task-icon-button", disabled: pending(),
                                 aria_label: "Delete repeat for {task.title}",
+                                title: "Delete repeat",
                                 onmounted: move |event: MountedEvent| async move {
                                     if restore_delete_focus() {
                                         restore_delete_focus.set(false);
@@ -196,7 +198,7 @@ pub(super) fn EditableTaskRow(task: Task, members: Vec<Member>) -> Element {
                                     error.set(String::new());
                                     confirming_delete.set(true);
                                 },
-                                "Delete repeat"
+                                crate::Icon { kind: "trash" }
                             }
                         }
                     }
