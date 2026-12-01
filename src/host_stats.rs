@@ -1,4 +1,4 @@
-use dioxus::prelude::*;
+use dioxus::{html::point_interaction::InteractionLocation, prelude::*};
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "server")]
@@ -28,6 +28,7 @@ fn tebibytes(bytes: u64) -> String {
 #[derive(Clone, PartialEq)]
 struct Capacity {
     free_percent: f64,
+    used_percent: f64,
     detail: String,
 }
 
@@ -36,6 +37,7 @@ impl Capacity {
         let free_percent = 100.0 - used_percent;
         Self {
             free_percent,
+            used_percent,
             detail: format!("{free_percent:.1}% free · {used_percent:.1}% used"),
         }
     }
@@ -46,6 +48,7 @@ impl VolumeUsage {
         let free_percent = 100.0 * self.free as f64 / self.size as f64;
         Capacity {
             free_percent,
+            used_percent: 100.0 * self.used as f64 / self.size as f64,
             detail: format!(
                 "{free_percent:.1}% free · {} free · {} used · {} total",
                 tebibytes(self.free),
@@ -278,10 +281,11 @@ fn CapacityRing(
     capacity: Option<Capacity>,
     mut active: Signal<Option<&'static str>>,
 ) -> Element {
+    let mut cursor = use_signal(|| None);
     let Some(capacity) = capacity else {
         return rsx! {
             div { class: "host-capacity",
-                span { class: "host-capacity-ring host-capacity-unavailable", aria_hidden: "true", "—" }
+                span { class: "host-capacity-ring", aria_hidden: "true" }
                 span { "{label}" }
                 small { "Unavailable" }
             }
@@ -290,6 +294,16 @@ fn CapacityRing(
 
     let detail_id = format!("{host_id}-{}-capacity", label.replace(' ', "-"));
     let expanded = active() == Some(label);
+    let cursor_style = cursor().map(|(x, y)| format!("--capacity-x: {x}px; --capacity-y: {y}px"));
+    let placement = if cursor_style.is_some() {
+        "cursor"
+    } else {
+        "ring"
+    };
+    let mut track_cursor = move |event: &PointerEvent| {
+        let point = event.client_coordinates();
+        cursor.set(Some((point.x, point.y)));
+    };
     let mut close = move || {
         if active() == Some(label) {
             active.set(None);
@@ -297,45 +311,54 @@ fn CapacityRing(
     };
 
     rsx! {
-        div {
-            onpointerenter: move |event| {
-                if event.pointer_type() == "mouse" {
-                    active.set(Some(label));
-                }
-            },
-            onpointerleave: move |event| {
-                if event.pointer_type() == "mouse" {
-                    close();
-                }
-            },
-            button {
-                r#type: "button",
-                class: "host-capacity",
-                aria_controls: "{detail_id}",
-                aria_describedby: "{detail_id}",
-                aria_expanded: expanded,
-                onclick: move |_| active.set(Some(label)),
-                onfocus: move |_| active.set(Some(label)),
-                onblur: move |_| close(),
-                onkeydown: move |event| {
-                    if event.key() == Key::Escape {
+        div { class: "host-capacity",
+            div {
+                class: "host-capacity-visual",
+                style: "--capacity-anchor: --{detail_id}",
+                onpointerenter: move |event| {
+                    if event.pointer_type() == "mouse" {
+                        track_cursor(&event);
+                        active.set(Some(label));
+                    }
+                },
+                onpointermove: move |event| {
+                    if event.pointer_type() == "mouse" && active() == Some(label) {
+                        track_cursor(&event);
+                    }
+                },
+                onpointerleave: move |event| {
+                    if event.pointer_type() == "mouse" {
+                        cursor.set(None);
                         close();
                     }
                 },
-                span {
+                button {
+                    r#type: "button",
                     class: "host-capacity-ring",
-                    style: "--capacity-free: {capacity.free_percent}%",
-                    strong { "{capacity.free_percent:.0}%" }
-                    small { "free" }
+                    style: "--capacity-used: {capacity.used_percent}%; --capacity-free: {capacity.free_percent}%",
+                    aria_label: label,
+                    aria_controls: "{detail_id}",
+                    aria_describedby: "{detail_id}",
+                    aria_expanded: expanded,
+                    onclick: move |_| active.set(Some(label)),
+                    onfocus: move |_| active.set(Some(label)),
+                    onblur: move |_| close(),
+                    onkeydown: move |event| {
+                        if event.key() == Key::Escape {
+                            close();
+                        }
+                    },
                 }
-                span { "{label}" }
+                div {
+                    id: "{detail_id}",
+                    class: "host-capacity-detail",
+                    "data-placement": placement,
+                    style: cursor_style,
+                    hidden: !expanded,
+                    "{label} · {capacity.detail}"
+                }
             }
-            div {
-                id: "{detail_id}",
-                class: "host-capacity-detail",
-                hidden: !expanded,
-                "{label} · {capacity.detail}"
-            }
+            span { "{label}" }
         }
     }
 }
