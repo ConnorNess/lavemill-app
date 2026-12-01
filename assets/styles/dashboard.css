@@ -249,6 +249,7 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
 .host-stats-meta {
     display: flex;
     grid-column: 1 / -1;
+    min-block-size: 1lh;
     gap: 2px 10px;
     font-size: 0.75rem;
     line-height: 1.15;
@@ -258,7 +259,7 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
 .host-stats-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .host-stats-refresh { flex-shrink: 0; margin-inline-start: auto; white-space: nowrap; }
 @container host-stats (max-height: 3.75rem) or (max-width: 13rem) {
-    .host-stats-refresh { display: none; }
+    .host-stats-refresh, .host-stats-meta:not(:has(.host-stats-status)) { display: none; }
 }
 @container host-stats (max-height: 3.5rem) {
     .host-stats-summary .heading { font-size: 0.75rem; line-height: 1; }
@@ -284,7 +285,7 @@ button.host-capacity-ring { width: 100%; cursor: pointer; }
     );
     clip-path: none;
 }
-.home-overview[data-focus="activity"] .host-stats-refresh { display: none; }
+.home-overview[data-focus="activity"] :is(.host-stats-refresh, .host-stats-meta:not(:has(.host-stats-status))) { display: none; }
 @container host-stats (max-height: 3.25rem) {
     .home-overview[data-focus="activity"] .host-capacities { --host-bar-height: 10px; }
     .home-overview[data-focus="activity"] .host-capacity { font-size: 0.625rem; }

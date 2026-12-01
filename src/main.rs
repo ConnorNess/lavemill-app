@@ -377,7 +377,14 @@ fn HomeOverview(
     );
     let glances = (
         "glances",
-        rsx! { if !guest { host_stats::HomeHostStats {} } },
+        rsx! {
+            if !guest {
+                SuspenseBoundary {
+                    fallback: |_| rsx! {},
+                    host_stats::HomeHostStats {}
+                }
+            }
+        },
     );
     let panels = if selected == HomeFocus::Equal {
         [activity, glances]
