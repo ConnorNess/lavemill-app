@@ -140,26 +140,26 @@ fn main() {
 fn App() -> Element {
     let session = auth::Session::provide(use_server_future(auth::current_viewer)?);
     card_navigation::provide(session);
-    let show_home_previews = use_signal(|| false);
+    let mobile_viewport = use_signal(|| None::<bool>);
     #[cfg(target_arch = "wasm32")]
     use_future(move || {
-        let mut show_home_previews = show_home_previews;
+        let mut mobile_viewport = mobile_viewport;
         async move {
             let mut viewport = document::eval(
                 r#"
                 const mobile = matchMedia("(max-width: 899px)");
-                const update = () => dioxus.send(!mobile.matches);
+                const update = () => dioxus.send(mobile.matches);
                 mobile.addEventListener("change", update);
                 update();
                 "#,
             );
-            while let Ok(show) = viewport.recv::<bool>().await {
-                show_home_previews.set(show);
+            while let Ok(mobile) = viewport.recv::<bool>().await {
+                mobile_viewport.set(Some(mobile));
             }
         }
     });
     let view = match session.viewer() {
-        Some(Ok(Some(_))) => rsx! { HouseholdLayout { show_home_previews: show_home_previews() } },
+        Some(Ok(Some(_))) => rsx! { HouseholdLayout { mobile_viewport: mobile_viewport() } },
         Some(Ok(None)) => rsx! { Login {} },
         Some(Err(_)) => {
             rsx! { main { class: "dashboard", Notice { kind: NoticeKind::Alert, "Could not check your session. Reload to try again." } } }
@@ -188,7 +188,7 @@ fn App() -> Element {
 }
 
 #[component]
-fn HouseholdLayout(show_home_previews: bool) -> Element {
+fn HouseholdLayout(mobile_viewport: Option<bool>) -> Element {
     use_context_provider(|| Signal::new(None::<shopping::RemovedItem>));
     let theme = theme::use_household_theme();
     let mut account_open = use_signal(|| false);
@@ -224,7 +224,7 @@ fn HouseholdLayout(show_home_previews: bool) -> Element {
     let is_admin = matches!(session.viewer(), Some(Ok(Some(viewer))) if viewer.is_admin());
     let view = match card_navigation::use_view() {
         AppView::Login {} | AppView::Home {} => {
-            rsx! { Home { show_previews: show_home_previews, focus: home_focus } }
+            rsx! { Home { mobile_viewport, focus: home_focus } }
         }
         AppView::Todos {} => rsx! { Todos {} },
         AppView::Shopping {} => rsx! { Shopping {} },
@@ -293,15 +293,21 @@ fn HouseholdLayout(show_home_previews: bool) -> Element {
 }
 
 #[component]
-fn Home(show_previews: bool, focus: Signal<Option<HomeFocus>>) -> Element {
+fn Home(mobile_viewport: Option<bool>, focus: Signal<Option<HomeFocus>>) -> Element {
     let guest = auth::use_is_guest();
+    let show_previews = mobile_viewport == Some(false);
+    let default_focus = if mobile_viewport == Some(true) && !guest {
+        HomeFocus::Activity
+    } else {
+        HomeFocus::default()
+    };
     rsx! {
         main { id: "main", class: "dashboard home-dashboard", tabindex: "-1", "data-navigation-page": "/",
             document::Title { "Lavemill · Home" }
             Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
-                    HomeOverview { guest, focus }
+                    HomeOverview { guest, focus, default_focus }
                     div { class: "dashboard-grid",
                         TasksCard { show_preview: show_previews }
                         ShoppingCard { show_preview: show_previews }
@@ -348,10 +354,14 @@ fn home_focus_storage_key(session: auth::Session) -> Option<String> {
 }
 
 #[component]
-fn HomeOverview(guest: bool, mut focus: Signal<Option<HomeFocus>>) -> Element {
+fn HomeOverview(
+    guest: bool,
+    mut focus: Signal<Option<HomeFocus>>,
+    default_focus: HomeFocus,
+) -> Element {
     #[cfg(target_arch = "wasm32")]
     let session = use_context::<auth::Session>();
-    let selected = focus().unwrap_or_default();
+    let selected = focus().unwrap_or(default_focus);
     let activity = (
         "activity",
         rsx! { activity::ActivitySection { active_only: selected == HomeFocus::Glances } },
