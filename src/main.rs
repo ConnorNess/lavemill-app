@@ -361,6 +361,15 @@ fn HomeOverview(
 ) -> Element {
     #[cfg(target_arch = "wasm32")]
     let session = use_context::<auth::Session>();
+    #[cfg(target_arch = "wasm32")]
+    use_effect(|| {
+        document::eval(
+            r#"
+            document.documentElement.dataset.homeFocusReady = "";
+            window.lavemillApplyPendingHomeFocus?.();
+            "#,
+        );
+    });
     let selected = focus().unwrap_or(default_focus);
     let activity = (
         "activity",
@@ -386,6 +395,7 @@ fn HomeOverview(
                 ] {
                     Button {
                         class: "home-focus-button",
+                        value: mode.name(),
                         aria_label: label,
                         title: label,
                         aria_pressed: selected == mode,

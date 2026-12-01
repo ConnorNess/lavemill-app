@@ -1,12 +1,9 @@
 (() => {
     const active = new WeakMap();
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let pendingMode;
 
-    document.addEventListener("click", event => {
-        const button = event.target?.closest?.(".home-focus-button");
-        const overview = button?.closest(".home-overview");
-        if (!overview || button.getAttribute("aria-pressed") === "true" || motion.matches || !overview.animate) return;
-
+    function animateFocus(overview) {
         // Measure the visible positions before the layout changes, including any interrupted motion.
         const parts = overview.querySelectorAll(".home-overview-activity, .host-stats-panel");
         const previous = Array.from(parts, part => [part, part.getBoundingClientRect()]);
@@ -51,5 +48,30 @@
         observer.observe(overview, { attributes: true, attributeFilter: ["data-focus"] });
         window.addEventListener("resize", finish, { signal });
         motion.addEventListener("change", finish, { signal });
+    }
+
+    window.lavemillApplyPendingHomeFocus = () => {
+        const mode = pendingMode;
+        pendingMode = undefined;
+        if (mode) document.querySelector(`.home-overview .home-focus-button[value="${mode}"]`)?.click();
+    };
+
+    document.addEventListener("click", event => {
+        const button = event.target?.closest?.(".home-focus-button");
+        const overview = button?.closest(".home-overview");
+        if (!overview || !button.value) return;
+
+        if (overview.dataset.focus !== button.value && !motion.matches && overview.animate) {
+            animateFocus(overview);
+        }
+
+        if (document.documentElement.hasAttribute("data-home-focus-ready")) return;
+
+        // The server-rendered controls can be used while the app starts.
+        pendingMode = button.value;
+        overview.dataset.focus = button.value;
+        for (const control of overview.querySelectorAll(".home-focus-button")) {
+            control.setAttribute("aria-pressed", control === button);
+        }
     }, { capture: true });
 })();
