@@ -335,9 +335,9 @@ fn HomeOverview(guest: bool) -> Element {
 #[component]
 fn HomeFocusIcon(mode: HomeFocus) -> Element {
     let panes = match mode {
-        HomeFocus::Glances => [(2, 2, 7, 7), (11, 2, 7, 7), (2, 11, 16, 3)],
-        HomeFocus::Equal => [(2, 2, 7, 12), (11, 2, 7, 5), (11, 9, 7, 5)],
-        HomeFocus::Activity => [(2, 2, 7, 3), (11, 2, 7, 3), (2, 7, 16, 7)],
+        HomeFocus::Glances => [(2, 2, 16, 7), (2, 11, 16, 3)],
+        HomeFocus::Equal => [(2, 2, 7, 12), (11, 2, 7, 12)],
+        HomeFocus::Activity => [(2, 2, 16, 3), (2, 7, 16, 7)],
     };
     rsx! {
         svg {
