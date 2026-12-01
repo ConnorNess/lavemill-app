@@ -25,6 +25,37 @@ fn tebibytes(bytes: u64) -> String {
     format!("{:.2} TiB", bytes as f64 / (1_u64 << 40) as f64)
 }
 
+#[derive(Clone, PartialEq)]
+struct Capacity {
+    free_percent: f64,
+    detail: String,
+}
+
+impl Capacity {
+    fn from_used(used_percent: f64) -> Self {
+        let free_percent = 100.0 - used_percent;
+        Self {
+            free_percent,
+            detail: format!("{free_percent:.1}% free · {used_percent:.1}% used"),
+        }
+    }
+}
+
+impl VolumeUsage {
+    fn capacity(&self) -> Capacity {
+        let free_percent = 100.0 * self.free as f64 / self.size as f64;
+        Capacity {
+            free_percent,
+            detail: format!(
+                "{free_percent:.1}% free · {} free · {} used · {} total",
+                tebibytes(self.free),
+                tebibytes(self.used),
+                tebibytes(self.size),
+            ),
+        }
+    }
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 struct Load {
     min1: f64,
@@ -137,6 +168,7 @@ pub(super) fn HomeHostStats() -> Element {
 pub(super) fn HostPanel(host: Host) -> Element {
     let snapshot = use_signal(|| None::<Snapshot>);
     let refresh_failed = use_signal(|| false);
+    let active_capacity = use_signal(|| None::<&'static str>);
     #[cfg(target_arch = "wasm32")]
     use_future(move || {
         let mut snapshot = snapshot;
@@ -166,9 +198,6 @@ pub(super) fn HostPanel(host: Host) -> Element {
     let stale = snapshot.unreachable || refresh_failed();
     let readings = &snapshot.readings;
     let (heading, heading_id) = host.heading();
-    let percentage = |value: Option<f64>| {
-        value.map_or_else(|| "Unavailable".into(), |value| format!("{value:.1}%"))
-    };
 
     rsx! {
         section {
@@ -181,15 +210,29 @@ pub(super) fn HostPanel(host: Host) -> Element {
                     if snapshot.refreshed.is_some() { " · Showing stale readings" }
                 }
             }
+            div { class: "host-capacities",
+                CapacityRing {
+                    host_id: heading_id,
+                    label: "CPU",
+                    capacity: readings.cpu.map(Capacity::from_used),
+                    active: active_capacity,
+                }
+                CapacityRing {
+                    host_id: heading_id,
+                    label: "RAM",
+                    capacity: readings.memory.map(Capacity::from_used),
+                    active: active_capacity,
+                }
+                if host == Host::Synology {
+                    CapacityRing {
+                        host_id: heading_id,
+                        label: "Volume 1",
+                        capacity: readings.volume.as_ref().map(VolumeUsage::capacity),
+                        active: active_capacity,
+                    }
+                }
+            }
             dl { class: "host-stats-readings",
-                div {
-                    dt { "CPU usage" }
-                    dd { "{percentage(readings.cpu)}" }
-                }
-                div {
-                    dt { "RAM usage" }
-                    dd { "{percentage(readings.memory)}" }
-                }
                 div {
                     if let Some(load) = &readings.load {
                         dt {
@@ -217,23 +260,81 @@ pub(super) fn HostPanel(host: Host) -> Element {
                     dt { "Uptime" }
                     dd { "{readings.uptime.as_deref().unwrap_or(\"Unavailable\")}" }
                 }
-                if host == Host::Synology {
-                    div { class: "host-stats-volume",
-                        dt { "Volume 1" }
-                        if let Some(volume) = &readings.volume {
-                            dd { "{tebibytes(volume.used)} used of {tebibytes(volume.size)} ({volume.percent:.1}%)" }
-                            dd { class: "host-volume-free", "{tebibytes(volume.free)} free" }
-                        } else {
-                            dd { "Unavailable" }
-                        }
-                    }
-                }
             }
             if let Some(refreshed) = &snapshot.refreshed {
                 p { class: "host-stats-refresh",
                     "Last refreshed "
                     time { datetime: "{refreshed.datetime}", "{refreshed.display}" }
                 }
+            }
+        }
+    }
+}
+
+#[component]
+fn CapacityRing(
+    host_id: &'static str,
+    label: &'static str,
+    capacity: Option<Capacity>,
+    mut active: Signal<Option<&'static str>>,
+) -> Element {
+    let Some(capacity) = capacity else {
+        return rsx! {
+            div { class: "host-capacity",
+                span { class: "host-capacity-ring host-capacity-unavailable", aria_hidden: "true", "—" }
+                span { "{label}" }
+                small { "Unavailable" }
+            }
+        };
+    };
+
+    let detail_id = format!("{host_id}-{}-capacity", label.replace(' ', "-"));
+    let expanded = active() == Some(label);
+    let mut close = move || {
+        if active() == Some(label) {
+            active.set(None);
+        }
+    };
+
+    rsx! {
+        div {
+            onpointerenter: move |event| {
+                if event.pointer_type() == "mouse" {
+                    active.set(Some(label));
+                }
+            },
+            onpointerleave: move |event| {
+                if event.pointer_type() == "mouse" {
+                    close();
+                }
+            },
+            button {
+                r#type: "button",
+                class: "host-capacity",
+                aria_controls: "{detail_id}",
+                aria_describedby: "{detail_id}",
+                aria_expanded: expanded,
+                onclick: move |_| active.set(Some(label)),
+                onfocus: move |_| active.set(Some(label)),
+                onblur: move |_| close(),
+                onkeydown: move |event| {
+                    if event.key() == Key::Escape {
+                        close();
+                    }
+                },
+                span {
+                    class: "host-capacity-ring",
+                    style: "--capacity-free: {capacity.free_percent}%",
+                    strong { "{capacity.free_percent:.0}%" }
+                    small { "free" }
+                }
+                span { "{label}" }
+            }
+            div {
+                id: "{detail_id}",
+                class: "host-capacity-detail",
+                hidden: !expanded,
+                "{label} · {capacity.detail}"
             }
         }
     }
