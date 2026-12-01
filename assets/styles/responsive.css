@@ -25,7 +25,21 @@
 @media (max-width: 899px) {
     .dashboard-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .dashboard { --dashboard-max-width: 680px; padding-top: 36px; }
-    .home-dashboard .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+    .home-dashboard-content { grid-template-rows: minmax(0, 1fr) auto; }
+    .home-dashboard .dashboard-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: clamp(4px, 1dvh, 8px); }
+    .home-dashboard .dashboard-card { overflow: clip; }
+    .home-dashboard .dashboard-card .card-body { display: none; }
+    .home-dashboard .card-hit-area:focus-visible { outline-offset: -3px; }
+    .home-dashboard .card-heading { min-height: 44px; gap: 8px; padding: 4px 12px; }
+    .home-dashboard .card-heading .card-icon { width: 32px; height: 32px; }
+    .home-dashboard .home-card-content .card-heading::after {
+        width: 0.45rem;
+        height: 0.45rem;
+        border: solid var(--theme-muted);
+        border-width: 1px 1px 0 0;
+        transform: rotate(45deg);
+        content: "";
+    }
     .home-dashboard .activity-person { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .card-heading { padding: 22px; gap: 12px; }
     .count-badge { margin-left: auto; }
@@ -35,19 +49,40 @@
     .todos-layout > .add-task-panel { grid-row: 1; align-self: stretch; }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 899px) and (max-height: 480px) {
+    .home-dashboard .dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .home-dashboard .card-heading { flex-wrap: nowrap; gap: 4px; padding-inline: 5px; }
+    .home-dashboard .card-heading .heading { font-size: clamp(0.6875rem, 3vw, 0.9375rem); }
+    .home-dashboard .card-heading .card-icon { width: 20px; height: 20px; }
+    .home-dashboard .card-heading .card-icon svg { width: 16px; height: 16px; }
+    .home-dashboard .home-card-content .card-heading::after { display: none; }
+}
+
+@media (max-width: 899px) {
+    .home-overview .host-stats-panel {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    .host-stats-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
+    .host-stats-readings { min-width: 0; flex-wrap: nowrap; column-gap: 4px; margin-top: 1px; }
+    .host-stats-readings dt { flex-shrink: 0; }
+    .host-stats-readings dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .home-overview:not([data-focus="activity"]) .host-capacity-visual {
+        width: min(100%, clamp(0.625rem, calc(100cqh - 3.5rem), 2.75rem));
+    }
     .home-overview[data-focus="activity"] { --compact-host-height: 4.5rem; --host-bar-height: 10px; }
-    .home-overview[data-focus="activity"] .host-stats-readings { margin-top: 1px; }
     .home-overview[data-focus="activity"] .host-capacity { gap: 1px; font-size: 0.625rem; }
     .home-overview[data-focus="activity"] .host-stats-meta { font-size: 0.6875rem; }
     .home-overview[data-focus="activity"] .host-stats-panel {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto;
     }
 }
 
-@media (max-height: 480px) {
+@media (min-width: 900px) and (max-height: 480px) {
     .home-dashboard-content:has(.host-stats-panel) { grid-template-rows: minmax(0, 1fr) 28%; }
+}
+
+@media (max-height: 480px) {
     .home-overview[data-focus="activity"] .home-overview-glances { min-height: min(2.75rem, 45%); }
 }
 
@@ -57,7 +92,7 @@
     .home-dashboard-layout { --home-rail-width: 36px; }
     .homelab-shortcut-rail { gap: 4px; }
     .homelab-shortcut { padding: 1px; }
-    .host-stats-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; padding-inline: 5px; }
+    .host-stats-panel { padding-inline: 5px; }
     .host-stats-summary .heading { font-size: 0.75rem; }
     .host-stats-readings { font-size: 0.6875rem; }
     .host-capacities { gap: 2px; }
@@ -77,4 +112,8 @@
     .undo-button { margin-left: auto; }
     .task-group-heading { padding-inline: 18px; }
     .add-task-panel { padding: 20px; }
+}
+
+@media (max-width: 360px) {
+    .host-stats-readings { font-size: 0.625rem; }
 }

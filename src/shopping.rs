@@ -61,7 +61,21 @@ fn use_shopping_actions() -> ShoppingActions {
 }
 
 #[component]
-pub(super) fn ShoppingCard() -> Element {
+pub(super) fn ShoppingCard(show_preview: bool) -> Element {
+    rsx! {
+        crate::card_navigation::HomeCard {
+            to: AppView::Shopping {}, label: "Open shopping list", heading: "shopping-title", scrollable: show_preview,
+            if show_preview {
+                ShoppingCardPreview {}
+            } else {
+                CardHeading { icon: "shopping", title: "Shopping List", id: "shopping-title", count: String::new() }
+            }
+        }
+    }
+}
+
+#[component]
+fn ShoppingCardPreview() -> Element {
     let initial = use_server_future(list_shopping)?;
     let actions = use_shopping_actions();
     use_context_provider(|| actions);
@@ -71,40 +85,37 @@ pub(super) fn ShoppingCard() -> Element {
         .as_ref()
         .or_else(|| initial.as_ref()?.as_ref().ok());
     rsx! {
-        crate::card_navigation::HomeCard {
-            to: AppView::Shopping {}, label: "Open shopping list", heading: "shopping-title", scrollable: true,
-            CardHeading { icon: "shopping", title: "Shopping List", id: "shopping-title",
-                count: match items {
-                    Some(items) => format!("{} to get", items.iter().filter(|item| !item.checked).count()),
-                    _ => String::new(),
-                }
+        CardHeading { icon: "shopping", title: "Shopping List", id: "shopping-title",
+            count: match items {
+                Some(items) => format!("{} to get", items.iter().filter(|item| !item.checked).count()),
+                _ => String::new(),
             }
-            div { class: "card-body",
-                if (actions.refresh_failed)() {
-                    Notice { kind: NoticeKind::Error, "Your change was saved, but the shopping list could not refresh. Reload the page to try again." }
+        }
+        div { class: "card-body",
+            if (actions.refresh_failed)() {
+                Notice { kind: NoticeKind::Error, "Your change was saved, but the shopping list could not refresh. Reload the page to try again." }
+            }
+            if let Some(items) = items {
+                if !items.iter().any(|item| !item.checked) {
+                    Notice { kind: NoticeKind::Empty, class: "shopping-empty", "Nothing to pick up." }
                 }
-                if let Some(items) = items {
-                    if !items.iter().any(|item| !item.checked) {
-                        Notice { kind: NoticeKind::Empty, class: "shopping-empty", "Nothing to pick up." }
+                ul { class: "item-list shopping-list",
+                    for item in items.iter().filter(|item| !item.checked) {
+                        PreviewRow { key: "{item.id}", item: item.clone() }
                     }
+                }
+                if items.iter().any(|item| item.checked) {
+                    Heading { level: HeadingLevel::Subsection, class: "list-divider", "Already picked up" }
                     ul { class: "item-list shopping-list",
-                        for item in items.iter().filter(|item| !item.checked) {
+                        for item in items.iter().filter(|item| item.checked) {
                             PreviewRow { key: "{item.id}", item: item.clone() }
                         }
                     }
-                    if items.iter().any(|item| item.checked) {
-                        Heading { level: HeadingLevel::Subsection, class: "list-divider", "Already picked up" }
-                        ul { class: "item-list shopping-list",
-                            for item in items.iter().filter(|item| item.checked) {
-                                PreviewRow { key: "{item.id}", item: item.clone() }
-                            }
-                        }
-                    }
-                } else if matches!(initial.as_ref(), Some(Err(_))) {
-                    Notice { kind: NoticeKind::Error, "Could not load the shopping list." }
-                } else {
-                    Notice { kind: NoticeKind::Status, class: "shopping-empty", "Loading shopping list…" }
                 }
+            } else if matches!(initial.as_ref(), Some(Err(_))) {
+                Notice { kind: NoticeKind::Error, "Could not load the shopping list." }
+            } else {
+                Notice { kind: NoticeKind::Status, class: "shopping-empty", "Loading shopping list…" }
             }
         }
     }

@@ -194,7 +194,21 @@ impl Group {
 }
 
 #[component]
-pub(super) fn TasksCard() -> Element {
+pub(super) fn TasksCard(show_preview: bool) -> Element {
+    rsx! {
+        crate::card_navigation::HomeCard {
+            to: AppView::Todos {}, label: "Open to-dos", heading: "tasks-title", scrollable: show_preview,
+            if show_preview {
+                TasksCardPreview {}
+            } else {
+                CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: String::new() }
+            }
+        }
+    }
+}
+
+#[component]
+fn TasksCardPreview() -> Element {
     let data = use_server_future(list_tasks)?;
     let mut refreshed = use_signal(|| None::<Tasks>);
     let mut pending = use_signal(|| false);
@@ -252,30 +266,27 @@ pub(super) fn TasksCard() -> Element {
         });
     });
     rsx! {
-        crate::card_navigation::HomeCard {
-            to: AppView::Todos {}, label: "Open to-dos", heading: "tasks-title", scrollable: true,
-            CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: format!("{open} open") }
-            div { class: "card-body",
-                if refresh_failed() {
-                    Notice { kind: NoticeKind::Error, "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
-                } else if !error().is_empty() {
-                    Notice { kind: NoticeKind::Error, "{error}" }
-                }
-                if let Some(data) = current {
-                    if tasks.is_empty() { Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No to-dos yet." } }
-                    ul { class: "item-list task-list",
-                        for task in tasks {
-                            TaskPreviewRow { key: "{task.id}", task: task.clone(),
-                                today: data.today.clone(), disabled: pending() || refresh_failed(),
-                                failed_checkbox: failed_checkbox(), on_toggle: toggle,
-                            }
+        CardHeading { icon: "tasks", title: "To-dos", id: "tasks-title", count: format!("{open} open") }
+        div { class: "card-body",
+            if refresh_failed() {
+                Notice { kind: NoticeKind::Error, "Your change was saved, but the to-dos could not refresh. Reload the page to try again." }
+            } else if !error().is_empty() {
+                Notice { kind: NoticeKind::Error, "{error}" }
+            }
+            if let Some(data) = current {
+                if tasks.is_empty() { Notice { kind: NoticeKind::Empty, class: "empty-tasks", "No to-dos yet." } }
+                ul { class: "item-list task-list",
+                    for task in tasks {
+                        TaskPreviewRow { key: "{task.id}", task: task.clone(),
+                            today: data.today.clone(), disabled: pending() || refresh_failed(),
+                            failed_checkbox: failed_checkbox(), on_toggle: toggle,
                         }
                     }
-                } else if matches!(result.as_ref(), Some(Err(_))) {
-                    Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." }
-                } else {
-                    p { "Loading tasks…" }
                 }
+            } else if matches!(result.as_ref(), Some(Err(_))) {
+                Notice { kind: NoticeKind::Alert, "Could not load tasks. Reload to try again." }
+            } else {
+                p { "Loading tasks…" }
             }
         }
     }
