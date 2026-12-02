@@ -23,6 +23,7 @@ use outlook::OutlookEvent;
 struct SharedCalendar {
     provider: Provider,
     user: i64,
+    first_name: String,
     id: String,
     token: Vec<u8>,
     connection_id: Vec<u8>,
@@ -46,6 +47,8 @@ struct EventPage {
 
 #[derive(Deserialize)]
 struct CalendarEvent {
+    #[serde(skip)]
+    first_name: String,
     summary: Option<String>,
     visibility: Option<String>,
     status: Option<String>,
@@ -187,7 +190,10 @@ fn collect_shared_events(
             .iter_mut()
             .find(|(queried, _)| queried.same_share(source))
         {
-            Some((_, Ok(found))) => events.append(found),
+            Some((_, Ok(found))) => events.extend(found.drain(..).map(|mut event| {
+                event.first_name.clone_from(&source.first_name);
+                event
+            })),
             _ => incomplete = true,
         }
     }
@@ -287,14 +293,16 @@ impl CalendarClient {
 fn list_shared(db: &Connection) -> Result<Vec<SharedCalendar>, &'static str> {
     let mut statement = db
         .prepare(
-            "SELECT user_id, calendar_id, refresh_token, id, provider = 'outlook' FROM calendar_connections
-             WHERE shared = 1",
+            "SELECT c.user_id, c.calendar_id, c.refresh_token, c.id, c.provider = 'outlook', u.first_name
+             FROM calendar_connections c JOIN users u ON u.id = c.user_id
+             WHERE c.shared = 1",
         )
         .map_err(database_error)?;
     let rows = statement
         .query_map([], |row| {
             Ok(SharedCalendar {
                 user: row.get(0)?,
+                first_name: row.get(5)?,
                 id: row.get(1)?,
                 token: row.get(2)?,
                 connection_id: row.get(3)?,
@@ -506,7 +514,11 @@ impl DateRange {
             return Some(DatedEntry {
                 day: start.max(self.first),
                 start: None,
-                entry: AgendaEntry { title, when },
+                entry: AgendaEntry {
+                    title,
+                    first_name: event.first_name,
+                    when,
+                },
             });
         }
 
@@ -542,7 +554,11 @@ impl DateRange {
         Some(DatedEntry {
             day,
             start: Some(start),
-            entry: AgendaEntry { title, when },
+            entry: AgendaEntry {
+                title,
+                first_name: event.first_name,
+                when,
+            },
         })
     }
 
@@ -586,6 +602,7 @@ mod tests {
             date_time: (!all_day).then(|| value.to_owned()),
         };
         CalendarEvent {
+            first_name: "Connor".into(),
             summary: Some("Family event".into()),
             visibility: None,
             status: Some("confirmed".into()),
@@ -665,14 +682,20 @@ mod tests {
         let entries: Vec<_> = day
             .entries
             .iter()
-            .map(|entry| (entry.title.as_str(), entry.when.as_str()))
+            .map(|entry| {
+                (
+                    entry.title.as_str(),
+                    entry.first_name.as_str(),
+                    entry.when.as_str(),
+                )
+            })
             .collect();
         assert_eq!(
             entries,
             [
-                ("Family event", "All day through 30 Mar"),
-                ("Family event", "Ends 29 Mar at 03:00"),
-                ("Busy", "11:30–12:30"),
+                ("Family event", "Connor", "All day through 30 Mar"),
+                ("Family event", "Connor", "Ends 29 Mar at 03:00"),
+                ("Busy", "Connor", "11:30–12:30"),
             ]
         );
     }
@@ -702,6 +725,7 @@ mod tests {
         let shared = list_shared(&db).unwrap();
         assert_eq!(shared.len(), 1);
         assert_eq!(shared[0].id, "family");
+        assert_eq!(shared[0].first_name, "Household");
         assert!(
             crate::calendar_server::storage::set_shared(&db, "google", 1, "family", false).unwrap()
         );
@@ -714,6 +738,10 @@ mod tests {
         let source = |provider, generation, token| SharedCalendar {
             provider,
             user: 1,
+            first_name: match provider {
+                Provider::Google => "Sam".into(),
+                Provider::Outlook => "Alex".into(),
+            },
             id: "family".into(),
             token: vec![token],
             connection_id: vec![generation],
@@ -729,7 +757,12 @@ mod tests {
         };
 
         let agenda = assemble_agenda(today, vec![google(), outlook()], results());
-        assert_eq!(agenda.days[0].entries.len(), 2);
+        let names: Vec<_> = agenda.days[0]
+            .entries
+            .iter()
+            .map(|entry| entry.first_name.as_str())
+            .collect();
+        assert_eq!(names, ["Sam", "Alex"]);
         assert!(!agenda.incomplete);
 
         let agenda = assemble_agenda(today, vec![google()], results());

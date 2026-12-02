@@ -96,6 +96,7 @@ pub struct AgendaDay {
 #[derive(Clone, Deserialize, Serialize)]
 pub struct AgendaEntry {
     pub title: String,
+    pub first_name: String,
     pub when: String,
 }
 
@@ -264,7 +265,7 @@ fn CalendarCardPreview() -> Element {
                                         span { class: "agenda-marker", aria_hidden: "true" }
                                         div { class: "row-copy",
                                             span { class: "row-title", "{entry.title}" }
-                                            span { class: "row-note", "{entry.when}" }
+                                            span { class: "row-note", "{entry.first_name}" }
                                         }
                                     }
                                 }

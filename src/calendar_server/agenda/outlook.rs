@@ -44,6 +44,7 @@ impl OutlookEvent {
             }
         };
         Some(CalendarEvent {
+            first_name: String::new(),
             summary: self.subject,
             visibility: (self.sensitivity.as_deref() != Some("normal")).then(|| "private".into()),
             status: None,
