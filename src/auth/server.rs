@@ -24,6 +24,7 @@ use tokio::sync::Semaphore;
 use url::Url;
 
 mod guard;
+mod public_pages;
 
 use guard::guard;
 
@@ -207,6 +208,9 @@ pub fn router(origin: &str) -> Result<Router, &'static str> {
     let state = AuthState::new(origin)?;
     Ok(Router::new()
         .route("/healthz", get(|| async { StatusCode::NO_CONTENT }))
+        .route("/about", get(public_pages::about))
+        .route("/privacy", get(public_pages::privacy))
+        .route("/terms", get(public_pages::terms))
         .route("/auth/login", post(sign_in))
         .route("/auth/guest", post(sign_in_as_guest))
         .route("/auth/logout", post(sign_out))

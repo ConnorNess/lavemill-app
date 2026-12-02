@@ -372,6 +372,7 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
                         CalendarConnection { provider: Provider::Google, revision: revision() }
                         CalendarConnection { provider: Provider::Outlook, revision: revision() }
                     }
+                    p { a { href: "/privacy", "Calendar privacy policy" } }
                 }
             }
             CalendarPeriod { view, date, revision: revision() }
