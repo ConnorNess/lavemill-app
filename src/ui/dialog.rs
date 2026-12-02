@@ -4,7 +4,7 @@ use dioxus::prelude::*;
 #[component]
 pub(crate) fn Dialog(
     id: &'static str,
-    title: &'static str,
+    title: String,
     class: &'static str,
     children: Element,
 ) -> Element {

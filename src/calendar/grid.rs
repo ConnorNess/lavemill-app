@@ -8,6 +8,7 @@ pub(super) fn MonthGrid(
     today: String,
     selected: String,
     on_select: EventHandler<String>,
+    on_event: EventHandler<CalendarViewEvent>,
 ) -> Element {
     let selected_day = days.iter().find(|day| day.date == selected);
     rsx! {
@@ -23,20 +24,25 @@ pub(super) fn MonthGrid(
                     }
                 }
                 for day in &days {
-                    Button {
+                    div {
                         key: "{day.date}",
                         class: if day.outside_month { "calendar-month-day calendar-outside-month" } else { "calendar-month-day" },
-                        aria_current: if day.date == today { "date" } else { "false" },
-                        aria_pressed: day.date == selected,
-                        aria_controls: "calendar-day-events",
-                        aria_label: "{day.label}, {day.events.len()} events",
-                        onclick: {
-                            let date = day.date.clone();
-                            move |_| on_select.call(date.clone())
-                        },
-                        span { class: "calendar-month-number", "data-calendar-date": "{day.date}", "{day.number}" }
+                        Button {
+                            class: "calendar-month-day-select",
+                            aria_current: if day.date == today { "date" } else { "false" },
+                            aria_pressed: day.date == selected,
+                            aria_controls: "calendar-day-events",
+                            aria_label: "{day.label}, {day.events.len()} events",
+                            onclick: {
+                                let date = day.date.clone();
+                                move |_| on_select.call(date.clone())
+                            },
+                            span { class: "calendar-month-number", "data-calendar-date": "{day.date}", "{day.number}" }
+                        }
                         for (index , event) in day.events.iter().take(3).enumerate() {
-                            span { key: "{index}", class: "calendar-month-event", "{event.title}" }
+                            EventButton { key: "{index}", class: "calendar-month-event",
+                                event: event.clone(), on_event,
+                            }
                         }
                         if day.events.len() > 3 {
                             span { class: "calendar-month-more", "+{day.events.len() - 3} more" }
@@ -47,6 +53,7 @@ pub(super) fn MonthGrid(
         }
         if let Some(day) = selected_day {
             section {
+                key: "{day.date}",
                 id: "calendar-day-events",
                 class: "calendar-day-details surface-panel",
                 aria_labelledby: "calendar-day-title",
@@ -57,8 +64,7 @@ pub(super) fn MonthGrid(
                     ul { class: "item-list",
                         for (index , event) in day.events.iter().enumerate() {
                             li { key: "{index}", class: "calendar-day-event",
-                                span { "{event.title}" }
-                                span { class: "row-note", "{event.when}" }
+                                EventButton { class: "calendar-day-event-button", event: event.clone(), on_event }
                             }
                         }
                     }
@@ -69,7 +75,11 @@ pub(super) fn MonthGrid(
 }
 
 #[component]
-pub(super) fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
+pub(super) fn WeekGrid(
+    days: Vec<CalendarDay>,
+    today: String,
+    on_event: EventHandler<CalendarViewEvent>,
+) -> Element {
     rsx! {
         div {
             class: "calendar-week-scroll surface-panel",
@@ -96,7 +106,9 @@ pub(super) fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
                             class: "item-list",
                             aria_label: "All-day events on {day.label}",
                             for (index , event) in day.events.iter().filter(|event| event.minutes.is_none()).enumerate() {
-                                li { key: "{index}", "{event.title}" }
+                                li { key: "{index}",
+                                    EventButton { class: "calendar-all-day-event", event: event.clone(), on_event }
+                                }
                             }
                         }
                     }
@@ -113,18 +125,43 @@ pub(super) fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
                             class: "calendar-hour-column",
                             aria_label: "Timed events on {day.label}",
                             for (index , block) in scheduled_blocks(&day.events).into_iter().enumerate() {
-                                div {
+                                EventButton {
                                     key: "{index}",
                                     class: "calendar-timed-event",
                                     style: block.style(),
-                                    title: "{block.event.title} — {block.event.when}",
-                                    span { class: "calendar-timed-title", "{block.event.title}" }
-                                    span { class: "calendar-timed-time", "{block.event.when}" }
+                                    event: block.event.clone(), on_event,
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+#[component]
+fn EventButton(
+    class: &'static str,
+    style: Option<String>,
+    event: CalendarViewEvent,
+    on_event: EventHandler<CalendarViewEvent>,
+) -> Element {
+    rsx! {
+        button {
+            r#type: "button", class: "calendar-event-button {class}", style,
+            aria_haspopup: "dialog",
+            aria_label: "{event.title}, {event.first_name}, {event.when}",
+            onclick: {
+                let event = event.clone();
+                move |_| on_event.call(event.clone())
+            },
+            span { class: "calendar-event-summary",
+                strong { "{event.title}" }
+                span { "· {event.first_name}" }
+            }
+            if let Some(description) = &event.description {
+                span { class: "calendar-event-preview", "{description}" }
             }
         }
     }
@@ -157,7 +194,8 @@ fn scheduled_blocks(events: &[CalendarViewEvent]) -> Vec<ScheduledBlock<'_>> {
         .iter()
         .filter_map(|event| Some((event, event.minutes?)))
     {
-        let end = end.max(start + 24).min(1440);
+        // Leave room for the summary and one line of description at the week grid's hour height.
+        let end = end.max(start + 42).min(1440);
         if start >= group_end {
             for block in &mut blocks[group_start..] {
                 block.lanes = lane_ends.len();
@@ -198,7 +236,10 @@ mod tests {
         let event = |start, end| CalendarViewEvent {
             minutes: Some((start, end)),
             title: "Event".into(),
+            first_name: "Sam".into(),
+            description: None,
             when: String::new(),
+            date_range: String::new(),
         };
         let events = [
             event(540, 630),
@@ -210,6 +251,6 @@ mod tests {
             .iter()
             .map(|block| (block.lane, block.lanes))
             .collect();
-        assert_eq!(placement, [(0, 2), (1, 2), (1, 2), (0, 1)]);
+        assert_eq!(placement, [(0, 3), (1, 3), (2, 3), (0, 1)]);
     }
 }

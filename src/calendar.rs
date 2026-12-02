@@ -1,5 +1,6 @@
 use crate::ui::{
-    Button, ButtonStyle, CardHeading, Heading, HeadingLevel, Notice, NoticeKind, Panel, PanelStyle,
+    set_dialog_open, Button, ButtonStyle, CardHeading, Dialog, DialogActions, Heading,
+    HeadingLevel, Notice, NoticeKind, Panel, PanelStyle,
 };
 use crate::AppView;
 use dioxus::prelude::*;
@@ -10,6 +11,8 @@ mod settings;
 
 use grid::{MonthGrid, WeekGrid};
 use settings::CalendarConnection;
+
+const EVENT_DETAILS_DIALOG: &str = "calendar-event-details";
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -96,6 +99,7 @@ pub struct AgendaDay {
 #[derive(Clone, Deserialize, Serialize)]
 pub struct AgendaEntry {
     pub title: String,
+    pub first_name: String,
     pub when: String,
 }
 
@@ -126,7 +130,10 @@ pub struct CalendarDay {
 #[derive(Clone, Deserialize, PartialEq, Serialize)]
 pub struct CalendarViewEvent {
     pub title: String,
+    pub first_name: String,
+    pub description: Option<String>,
     pub when: String,
+    pub date_range: String,
     pub minutes: Option<(u32, u32)>,
 }
 
@@ -264,7 +271,7 @@ fn CalendarCardPreview() -> Element {
                                         span { class: "agenda-marker", aria_hidden: "true" }
                                         div { class: "row-copy",
                                             span { class: "row-title", "{entry.title}" }
-                                            span { class: "row-note", "{entry.when}" }
+                                            span { class: "row-note", "{entry.first_name}" }
                                         }
                                     }
                                 }
@@ -456,6 +463,7 @@ async fn prepare_grid_transition(period: &CalendarViewData) {
 #[component]
 fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> Element {
     let mut selected_day = use_signal(|| None::<String>);
+    let mut selected_event = use_signal(|| None::<CalendarViewEvent>);
     let mut last_period = use_signal(|| (view.clone(), date.clone()));
     // Keep the displayed grid mounted while a new period loads so it can animate into place.
     let data = use_resource(use_reactive!(|(view, date, revision)| {
@@ -463,6 +471,7 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
         let period = (view.clone(), date.clone());
         if *last_period.peek() != period {
             selected_day.set(None);
+            selected_event.set(None);
             last_period.set(period);
         }
         async move {
@@ -474,6 +483,9 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
             result
         }
     }));
+    use_effect(move || {
+        set_dialog_open(EVENT_DETAILS_DIALOG, selected_event.read().is_some());
+    });
     let data = data.read();
     let Some(result) = data.as_ref() else {
         return rsx! {
@@ -533,9 +545,37 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
                     today: data.today.clone(),
                     selected,
                     on_select: move |day| selected_day.set(Some(day)),
+                    on_event: move |event| selected_event.set(Some(event)),
                 }
             } else {
-                WeekGrid { days: data.days.clone(), today: data.today.clone() }
+                WeekGrid {
+                    days: data.days.clone(), today: data.today.clone(),
+                    on_event: move |event| selected_event.set(Some(event)),
+                }
+            }
+        }
+        CalendarEventDetails { event: selected_event() }
+    }
+}
+
+#[component]
+fn CalendarEventDetails(event: Option<CalendarViewEvent>) -> Element {
+    let title = event
+        .as_ref()
+        .map_or_else(String::new, |event| event.title.clone());
+    rsx! {
+        Dialog { id: EVENT_DETAILS_DIALOG, title, class: "calendar-event-dialog",
+            if let Some(event) = event {
+                p { class: "calendar-event-byline", "{event.first_name} · {event.date_range}" }
+                if let Some(description) = event.description {
+                    p { class: "calendar-event-description", "{description}" }
+                }
+            }
+            DialogActions {
+                Button { style: ButtonStyle::Secondary,
+                    onclick: move |_| set_dialog_open(EVENT_DETAILS_DIALOG, false),
+                    "Close"
+                }
             }
         }
     }

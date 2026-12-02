@@ -20,13 +20,14 @@ pub(super) async fn privacy() -> Html<String> {
         <h2>Calendar access</h2>
         <p>Connecting Google Calendar or Outlook is optional and uses the provider’s consent screen.
         Lavemill reads calendar names and identifiers so you can choose a calendar. For the calendar
-        you choose to share, it reads event titles, dates, times, and metadata used to handle
+        you choose to share, it reads event titles, dates, times, available descriptions, and metadata used to handle
         cancellations, time zones, and privacy. Calendar access is read-only.</p>
 
         <h2>Use and sharing</h2>
         <p>When you turn on <strong>Share with household</strong>, signed-in household members can
-        see event titles and times on Home and in Calendar. Private or confidential events show as
-        <strong>Busy</strong> with their times. Lavemill uses calendar data for this feature and does
+        see event titles and the sharing member's first name on Home. Calendar also shows event
+        times and available descriptions. Private or confidential events show as <strong>Busy</strong>.
+        Lavemill uses calendar data for this feature and does
         not sell it or use it for advertising.</p>
         <p>Lavemill’s use of information received from Google APIs adheres to the
         <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
