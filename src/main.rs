@@ -194,6 +194,7 @@ fn HouseholdLayout(mobile_viewport: Option<bool>) -> Element {
     let mut account_open = use_signal(|| false);
     let session = use_context::<auth::Session>();
     let home_focus = use_signal(|| None::<HomeFocus>);
+    let activity_focus = activity::use_activity_focus();
     #[cfg(target_arch = "wasm32")]
     use_future(move || {
         let mut home_focus = home_focus;
@@ -227,7 +228,7 @@ fn HouseholdLayout(mobile_viewport: Option<bool>) -> Element {
     let view = if navigator.is_ready() {
         match current_view {
             AppView::Login {} | AppView::Home {} => {
-                rsx! { Home { mobile_viewport, focus: home_focus } }
+                rsx! { Home { mobile_viewport, focus: home_focus, activity_focus } }
             }
             AppView::Todos {} => rsx! { Todos {} },
             AppView::Shopping {} => rsx! { Shopping {} },
@@ -299,7 +300,11 @@ fn HouseholdLayout(mobile_viewport: Option<bool>) -> Element {
 }
 
 #[component]
-fn Home(mobile_viewport: Option<bool>, focus: Signal<Option<HomeFocus>>) -> Element {
+fn Home(
+    mobile_viewport: Option<bool>,
+    focus: Signal<Option<HomeFocus>>,
+    activity_focus: Signal<Option<activity::ActivityFocus>>,
+) -> Element {
     let guest = auth::use_is_guest();
     let show_previews = mobile_viewport == Some(false);
     let default_focus = if mobile_viewport == Some(true) && !guest {
@@ -313,7 +318,7 @@ fn Home(mobile_viewport: Option<bool>, focus: Signal<Option<HomeFocus>>) -> Elem
             Heading { level: HeadingLevel::Page, class: "sr-only", "Home" }
             div { class: "home-dashboard-layout",
                 div { class: "home-dashboard-content",
-                    HomeOverview { guest, focus, default_focus }
+                    HomeOverview { guest, focus, default_focus, activity_focus }
                     div { class: "dashboard-grid",
                         TasksCard { show_preview: show_previews }
                         ShoppingCard { show_preview: show_previews }
@@ -364,6 +369,7 @@ fn HomeOverview(
     guest: bool,
     mut focus: Signal<Option<HomeFocus>>,
     default_focus: HomeFocus,
+    activity_focus: Signal<Option<activity::ActivityFocus>>,
 ) -> Element {
     #[cfg(target_arch = "wasm32")]
     let session = use_context::<auth::Session>();
@@ -379,7 +385,7 @@ fn HomeOverview(
     let selected = focus().unwrap_or(default_focus);
     let activity = (
         "activity",
-        rsx! { activity::ActivitySection { active_only: selected == HomeFocus::Glances } },
+        rsx! { activity::ActivitySection { focus: activity_focus } },
     );
     let glances = (
         "glances",
@@ -397,6 +403,7 @@ fn HomeOverview(
 
     rsx! {
         div { class: "home-overview", "data-focus": selected.name(),
+            activity::ActivityFocusControls { focus: activity_focus }
             div { class: "home-focus-controls", role: "group", aria_label: "Home overview focus",
                 for (mode, label) in [
                     (HomeFocus::Glances, "Focus Glances"),

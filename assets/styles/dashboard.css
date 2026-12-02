@@ -38,18 +38,18 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 .home-overview, .home-host-stats { gap: clamp(6px, 1.5dvh, 14px); }
 .home-host-stats { grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); }
 .home-overview:not(:has(.host-stats-panel)) :is(.home-focus-controls, .home-overview-glances) { display: none; }
+.home-overview:not(:has(.host-stats-panel)) { grid-template-rows: auto minmax(0, 1fr); }
 .home-overview:has(.host-stats-panel)[data-focus="equal"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto minmax(0, 1fr);
 }
 .home-overview:has(.host-stats-panel)[data-focus="glances"] {
-    grid-template-rows: auto minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto minmax(0, 3fr) auto minmax(0, 2fr);
 }
 .home-overview:has(.host-stats-panel)[data-focus="activity"] {
     display: flex;
     flex-direction: column;
 }
-.home-overview[data-focus="activity"] .home-focus-controls { align-self: flex-end; }
 .home-overview[data-focus="activity"] .home-overview-glances { flex: 2; max-height: var(--compact-host-height, 3.75rem); }
 .home-overview[data-focus="activity"] .home-overview-activity { flex: 3; }
 .home-overview:is([data-focus="glances"], [data-focus="activity"]) .home-host-stats {
@@ -58,13 +58,14 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 }
 .home-overview[data-focus="equal"] > .home-overview-activity,
 .home-overview:is([data-focus="glances"], [data-focus="activity"]) > .home-overview-glances { order: -1; }
-.home-focus-controls {
+.home-focus-controls, .activity-focus-controls {
     order: -2;
-    grid-column: 1 / -1;
-    justify-self: end;
     display: flex;
 }
-.home-focus-button {
+.home-focus-controls { justify-content: flex-end; }
+.home-overview:has(.host-stats-panel):is([data-focus="glances"], [data-focus="activity"]) > .activity-focus-controls { order: 0; }
+.home-overview:has(.host-stats-panel):is([data-focus="glances"], [data-focus="activity"]) > .home-overview-activity { order: 1; }
+.home-focus-button, .activity-focus-button {
     display: grid;
     place-items: center;
     inline-size: 24px;
@@ -75,9 +76,9 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     color: var(--theme-muted);
     cursor: pointer;
 }
-.home-focus-button:is(:hover, [aria-pressed="true"]) { color: var(--theme-accent); }
-.home-focus-button[aria-pressed="true"] svg { fill: currentColor; }
-.home-focus-button:focus-visible { outline-offset: -1px; }
+:is(.home-focus-button, .activity-focus-button):is(:hover, [aria-pressed="true"]) { color: var(--theme-accent); }
+:is(.home-focus-button, .activity-focus-button)[aria-pressed="true"] svg { fill: currentColor; }
+:is(.home-focus-button, .activity-focus-button):focus-visible { outline-offset: -1px; }
 .home-overview[data-focus-animating] .host-capacity-detail[data-placement="cursor"] { visibility: hidden; }
 .activity-section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .home-overview[data-focus="equal"]:has(.host-stats-panel) .activity-section { justify-content: safe center; }
