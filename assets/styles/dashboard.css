@@ -44,7 +44,7 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
     grid-template-rows: auto minmax(0, 1fr);
 }
 .home-overview:has(.host-stats-panel)[data-focus="glances"] {
-    grid-template-rows: auto minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto minmax(0, 3fr) auto minmax(0, 2fr);
 }
 .home-overview:has(.host-stats-panel)[data-focus="activity"] {
     display: flex;
@@ -58,14 +58,13 @@ h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.025em
 }
 .home-overview[data-focus="equal"] > .home-overview-activity,
 .home-overview:is([data-focus="glances"], [data-focus="activity"]) > .home-overview-glances { order: -1; }
-.home-overview-controls {
+.home-focus-controls, .activity-focus-controls {
     order: -2;
-    grid-column: 1 / -1;
     display: flex;
-    justify-content: flex-end;
-    gap: 8px;
 }
-.home-focus-controls, .activity-focus-controls { display: flex; }
+.home-focus-controls { justify-content: flex-end; }
+.home-overview:has(.host-stats-panel):is([data-focus="glances"], [data-focus="activity"]) > .activity-focus-controls { order: 0; }
+.home-overview:has(.host-stats-panel):is([data-focus="glances"], [data-focus="activity"]) > .home-overview-activity { order: 1; }
 .home-focus-button, .activity-focus-button {
     display: grid;
     place-items: center;
