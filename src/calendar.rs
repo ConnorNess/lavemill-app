@@ -289,6 +289,7 @@ fn CalendarCardPreview() -> Element {
 #[component]
 pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<String>) -> Element {
     let mut manage_open = use_signal(|| notice.is_some());
+    let mut manage_toggling = use_signal(|| false);
     let mut command_notice = use_signal(|| None::<String>);
     let mut revision = use_signal(|| 0_u64);
     let mut pending = use_signal(|| false);
@@ -356,7 +357,18 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
                     style: ButtonStyle::Secondary,
                     aria_expanded: manage_open(),
                     aria_controls: "calendar-connections",
-                    onclick: move |_| manage_open.toggle(),
+                    onclick: move |_| {
+                        if manage_toggling() {
+                            return;
+                        }
+                        let open = !manage_open();
+                        manage_toggling.set(true);
+                        spawn(async move {
+                            prepare_management_transition(open).await;
+                            manage_open.set(open);
+                            manage_toggling.set(false);
+                        });
+                    },
                     "Manage calendars"
                 }
             }
@@ -372,10 +384,26 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
                         CalendarConnection { provider: Provider::Google, revision: revision() }
                         CalendarConnection { provider: Provider::Outlook, revision: revision() }
                     }
+                    p { a { href: "/privacy", "Calendar privacy policy" } }
                 }
             }
-            CalendarPeriod { view, date, revision: revision() }
+            div { id: "calendar-period-content",
+                CalendarPeriod { view, date, revision: revision() }
+            }
         }
+    }
+}
+
+async fn prepare_management_transition(open: bool) {
+    let mut browser = document::eval(
+        r#"
+        const open = await dioxus.recv();
+        try { await window.lavemillPrepareCalendarManagement?.(open); }
+        finally { dioxus.send(true); }
+        "#,
+    );
+    if browser.send(open).is_ok() {
+        let _ = browser.recv::<bool>().await;
     }
 }
 
@@ -387,46 +415,65 @@ fn period_route(view: Option<String>, date: String) -> AppView {
     }
 }
 
+impl CalendarViewData {
+    fn mode(&self) -> &'static str {
+        if self.month {
+            "month"
+        } else {
+            "week"
+        }
+    }
+
+    fn period_start(&self) -> &str {
+        if self.month {
+            self.date
+                .rsplit_once('-')
+                .map_or(&self.date, |(month, _)| month)
+        } else {
+            self.days.first().map_or(&self.date, |day| &day.date)
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn prepare_grid_transition(period: &CalendarViewData) {
+    let mut browser = document::eval(
+        r#"
+        const [mode, period, dates] = await dioxus.recv();
+        try { await window.lavemillPrepareCalendarGrid?.(mode, period, dates); }
+        finally { dioxus.send(true); }
+        "#,
+    );
+    let dates: Vec<_> = period.days.iter().map(|day| &day.date).collect();
+    if browser
+        .send((period.mode(), period.period_start(), dates))
+        .is_ok()
+    {
+        let _ = browser.recv::<bool>().await;
+    }
+}
+
 #[component]
 fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> Element {
     let mut selected_day = use_signal(|| None::<String>);
     let mut last_period = use_signal(|| (view.clone(), date.clone()));
-    let data = use_server_future(use_reactive!(|(view, date, revision)| {
+    // Keep the displayed grid mounted while a new period loads so it can animate into place.
+    let data = use_resource(use_reactive!(|(view, date, revision)| {
         let _ = revision;
         let period = (view.clone(), date.clone());
         if *last_period.peek() != period {
             selected_day.set(None);
             last_period.set(period);
         }
-        calendar_view(CalendarViewQuery { view, date })
-    }))?;
-    let mut displayed_period = use_signal(|| None::<(bool, String)>);
-    use_effect(move || {
-        let loaded = data.read();
-        let Some(Ok(period)) = loaded.as_ref() else {
-            return;
-        };
-        let current = (period.month, period.date.clone());
-        let previous = displayed_period.peek().clone();
-        if previous.as_ref() == Some(&current) {
-            return;
+        async move {
+            let result = calendar_view(CalendarViewQuery { view, date }).await;
+            #[cfg(target_arch = "wasm32")]
+            if let Ok(period) = &result {
+                prepare_grid_transition(period).await;
+            }
+            result
         }
-        displayed_period.set(Some(current));
-        if previous.is_some() {
-            document::eval(
-                r#"
-                const grid = document.getElementById("calendar-period-grid");
-                if (grid?.animate && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-                    const id = "calendar-period-change";
-                    grid.getAnimations().find(animation => animation.id === id)?.cancel();
-                    grid.animate([{ opacity: 0.35 }, { opacity: 1 }], {
-                        id, duration: 180, easing: "ease-out",
-                    });
-                }
-                "#,
-            );
-        }
-    });
+    }));
     let data = data.read();
     let Some(result) = data.as_ref() else {
         return rsx! {
@@ -439,7 +486,7 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
         };
     };
     let selected = selected_day().unwrap_or_else(|| data.date.clone());
-    let view = if data.month { "month" } else { "week" };
+    let view = data.mode();
     rsx! {
         div { class: "calendar-toolbar",
             Heading { "{data.label}" }
@@ -479,7 +526,7 @@ fn CalendarPeriod(view: Option<String>, date: Option<String>, revision: u64) -> 
         } else if !data.has_shared_calendars {
             p { class: "row-note", "Your household hasn’t shared a calendar yet." }
         }
-        div { id: "calendar-period-grid",
+        div { id: "calendar-period-grid", "data-calendar-mode": view, "data-calendar-period": data.period_start(),
             if data.month {
                 MonthGrid {
                     days: data.days.clone(),

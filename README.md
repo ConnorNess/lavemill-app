@@ -62,6 +62,29 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 In **Calendar → Manage calendars**, connect the provider, pick a calendar, and enable **Share with household** to show its events on Home. Private events appear as Busy.
 
+### Deploy the public OAuth pages
+
+After updating the host checkout to a revision with the public pages, run this from the Lavemill directory on the Docker host:
+
+```sh
+docker compose -f compose.yaml -f compose.deploy.yaml up -d --build --force-recreate --wait app
+```
+
+Recreating the container picks up changes to the bind-mounted source with release-mode file watching disabled. Keep the existing `.env` and SQLite volume. From a signed-out browser, visit `/about`, `/privacy`, and `/terms` at the public HTTPS origin. The about page should link to the policy and terms. The root should show the app sign-in, and `/api/calendar/agenda` should return HTTP 401.
+
+### Move Google Calendar to In production
+
+1. Open **Google Auth Platform → Branding** in the existing project. Set the app name to **Lavemill** and select a monitored **User support email**. Fill in **Developer contact information**. Add the registrable domain as an **Authorized domain** (for example, `bedivere.dev` for `lavemill.bedivere.dev`). Verify domain ownership using a Search Console **Domain** property and its DNS record with a Google account that is a project Owner or Editor. [Google Branding](https://support.google.com/cloud/answer/15549049) · [Search Console](https://support.google.com/webmasters/answer/9008080)
+2. Set **Application home page** to the public HTTPS origin plus `/about`, **Privacy policy** to `/privacy`, and **Terms of service** to `/terms`. Enter full HTTPS URLs. Save Branding. If Google presents a required branding check, complete it and select **Publish branding** when prompted. Keep the working OAuth client and its callback.
+3. In **Audience**, keep **External**, select **Publish app**, and confirm **In production**. For a limited audience of fewer than 100 people, Google allows use without full OAuth scope verification, with an unverified-app warning and user cap where applicable. Publishing and OAuth scope verification are separate. [Google Audience](https://support.google.com/cloud/answer/15549945) · [Limited-audience exception](https://support.google.com/cloud/answer/13464323)
+4. In Lavemill, open **Calendar → Manage calendars → Reconnect Google Calendar** and grant access again. Reconnecting clears the selected calendar and its sharing flag. Select the calendar again, turn on **Share with household**, and verify that events appear on Home or Calendar. Repeat for each household member who connected during Testing. Check again more than seven days after reconnecting to verify that the connection outlasts the Testing token lifetime. [Google refresh token lifetime](https://developers.google.com/identity/protocols/oauth2#expiration)
+
+### Outlook consent links
+
+For personal Microsoft accounts, Microsoft Graph supports delegated `Calendars.ReadBasic` without admin consent. The app requests `offline_access` for refresh tokens. This flow has no Google-style Testing-to-production switch or publisher verification requirement. Microsoft’s publisher verification affects consent policies for organizational tenants. [Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#calendarsreadbasic) · [Publisher verification](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview)
+
+In **Microsoft Entra → App registrations → Lavemill → Branding & properties**, set the **Privacy statement URL** and **Terms of service URL** to the same public `/privacy` and `/terms` HTTPS URLs. If using the Microsoft Graph-format app manifest, these are the `info.privacy` and `info.termsOfService` fields. Microsoft recommends both links for apps available to personal Microsoft accounts and documents a consent alert for missing links on multitenant apps. Verify with a personal Outlook account by connecting in **Calendar → Manage calendars** and sharing a calendar. [Microsoft consent links](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-terms-of-service-privacy-statement) · [Microsoft Graph app manifest](https://learn.microsoft.com/en-us/entra/identity-platform/reference-microsoft-graph-app-manifest#info-attribute)
+
 ## SQLite
 
 Compose stores `/data/lavemill.sqlite3` in `household-data`. Outside Compose, `LAVEMILL_DATABASE_PATH` defaults to `data/lavemill.sqlite3`. `docker compose down -v` deletes the volume.
