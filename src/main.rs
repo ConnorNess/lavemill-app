@@ -403,39 +403,42 @@ fn HomeOverview(
 
     rsx! {
         div { class: "home-overview", "data-focus": selected.name(),
-            div { class: "home-focus-controls", role: "group", aria_label: "Home overview focus",
-                for (mode, label) in [
-                    (HomeFocus::Glances, "Focus Glances"),
-                    (HomeFocus::Equal, "Equal focus"),
-                    (HomeFocus::Activity, "Focus activity"),
-                ] {
-                    Button {
-                        class: "home-focus-button",
-                        value: mode.name(),
-                        aria_label: label,
-                        title: label,
-                        aria_pressed: selected == mode,
-                        onclick: move |_| {
-                            focus.set(Some(mode));
-                            #[cfg(target_arch = "wasm32")]
-                            if let Some(key) = home_focus_storage_key(session) {
-                                spawn(async move {
-                                    let mut storage = document::eval(
-                                        r#"
-                                        const [key, mode] = await dioxus.recv();
-                                        try { localStorage.setItem(key, mode); } catch {}
-                                        dioxus.send(true);
-                                        "#,
-                                    );
-                                    if storage.send((key, mode.name())).is_ok() {
-                                        let _ = storage.recv::<bool>().await;
-                                    }
-                                });
-                            }
-                        },
-                        HomeFocusIcon { mode }
+            div { class: "home-overview-controls",
+                div { class: "home-focus-controls", role: "group", aria_label: "Home overview focus",
+                    for (mode, label) in [
+                        (HomeFocus::Glances, "Focus Glances"),
+                        (HomeFocus::Equal, "Equal focus"),
+                        (HomeFocus::Activity, "Focus activity"),
+                    ] {
+                        Button {
+                            class: "home-focus-button",
+                            value: mode.name(),
+                            aria_label: label,
+                            title: label,
+                            aria_pressed: selected == mode,
+                            onclick: move |_| {
+                                focus.set(Some(mode));
+                                #[cfg(target_arch = "wasm32")]
+                                if let Some(key) = home_focus_storage_key(session) {
+                                    spawn(async move {
+                                        let mut storage = document::eval(
+                                            r#"
+                                            const [key, mode] = await dioxus.recv();
+                                            try { localStorage.setItem(key, mode); } catch {}
+                                            dioxus.send(true);
+                                            "#,
+                                        );
+                                        if storage.send((key, mode.name())).is_ok() {
+                                            let _ = storage.recv::<bool>().await;
+                                        }
+                                    });
+                                }
+                            },
+                            HomeFocusIcon { mode }
+                        }
                     }
                 }
+                activity::ActivityFocusControls { focus: activity_focus }
             }
             for (name, panel) in panels {
                 div { key: "{name}", class: "home-overview-{name}", {panel} }

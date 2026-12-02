@@ -52,6 +52,52 @@ pub(super) fn use_activity_focus() -> Signal<Option<ActivityFocus>> {
     focus
 }
 
+#[component]
+pub(super) fn ActivityFocusControls(mut focus: Signal<Option<ActivityFocus>>) -> Element {
+    #[cfg(target_arch = "wasm32")]
+    let session = use_context::<crate::auth::Session>();
+    let selected = focus().unwrap_or_default();
+
+    rsx! {
+        div { class: "activity-focus-controls", role: "group", aria_label: "User activity focus",
+            for (mode, label) in [(ActivityFocus::Active, "Active only"), (ActivityFocus::All, "All users")] {
+                Button {
+                    class: "activity-focus-button",
+                    aria_label: label,
+                    title: label,
+                    aria_pressed: selected == mode,
+                    onclick: move |_| {
+                        focus.set(Some(mode));
+                        #[cfg(target_arch = "wasm32")]
+                        if let Some(key) = activity_focus_storage_key(session) {
+                            let value = match mode {
+                                ActivityFocus::Active => "active",
+                                ActivityFocus::All => "all",
+                            };
+                            let _ = document::eval(&format!(
+                                "try {{ localStorage.setItem('{key}', '{value}'); }} catch {{}}"
+                            ));
+                        }
+                    },
+                    svg {
+                        width: "18", height: "15", view_box: "0 0 20 16",
+                        fill: "none", stroke: "currentColor", stroke_width: "1.25",
+                        "aria-hidden": "true", "focusable": "false",
+                        if mode == ActivityFocus::All {
+                            circle { cx: "14", cy: "4.5", r: "2.25" }
+                            path { d: "M12.5 9.25A5 5 0 0 1 19 14H14" }
+                        }
+                        g { transform: if mode == ActivityFocus::Active { "translate(3 0)" } else { "translate(0 0)" },
+                            circle { cx: "7", cy: "4.5", r: "2.5" }
+                            path { d: "M1.5 14a5.5 5.5 0 0 1 11 0Z" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 struct ActivitySnapshot {
     rows: Vec<ActivityRow>,
@@ -230,9 +276,7 @@ fn ActivityPlaceholder(loading: bool) -> Element {
 }
 
 #[component]
-pub(super) fn ActivitySection(mut focus: Signal<Option<ActivityFocus>>) -> Element {
-    #[cfg(target_arch = "wasm32")]
-    let session = use_context::<crate::auth::Session>();
+pub(super) fn ActivitySection(focus: Signal<Option<ActivityFocus>>) -> Element {
     let initial = use_resource(user_activity);
     let refreshed = use_signal(|| None::<ActivitySnapshot>);
     let refresh_failed = use_signal(|| false);
@@ -315,28 +359,6 @@ pub(super) fn ActivitySection(mut focus: Signal<Option<ActivityFocus>>) -> Eleme
     rsx! {
         section { class: "activity-section", aria_labelledby: "user-activity-heading",
             Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
-            div { class: "activity-focus-controls", role: "group", aria_label: "User activity focus",
-                for (mode, label) in [(ActivityFocus::Active, "Active only"), (ActivityFocus::All, "All users")] {
-                    Button {
-                        class: "activity-focus-button",
-                        aria_pressed: selected == mode,
-                        onclick: move |_| {
-                            focus.set(Some(mode));
-                            #[cfg(target_arch = "wasm32")]
-                            if let Some(key) = activity_focus_storage_key(session) {
-                                let value = match mode {
-                                    ActivityFocus::Active => "active",
-                                    ActivityFocus::All => "all",
-                                };
-                                let _ = document::eval(&format!(
-                                    "try {{ localStorage.setItem('{key}', '{value}'); }} catch {{}}"
-                                ));
-                            }
-                        },
-                        "{label}"
-                    }
-                }
-            }
             {content}
         }
     }
