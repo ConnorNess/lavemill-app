@@ -102,6 +102,7 @@ const FONT_ASSETS: Asset = asset!("/assets/fonts", AssetOptions::folder());
 const CARD_NAVIGATION: Asset = asset!("/assets/card-navigation.js");
 const HOST_STATS_INTRO: Asset = asset!("/assets/host-stats-intro.js");
 const HOME_FOCUS: Asset = asset!("/assets/home-focus.js");
+const CALENDAR_TRANSITIONS: Asset = asset!("/assets/calendar-transitions.js");
 
 fn main() {
     #[cfg(feature = "server")]
@@ -183,6 +184,7 @@ fn App() -> Element {
         document::Script { src: CARD_NAVIGATION, defer: true }
         document::Script { src: HOST_STATS_INTRO, defer: true }
         document::Script { src: HOME_FOCUS, defer: true }
+        document::Script { src: CALENDAR_TRANSITIONS, defer: true }
         {view}
     }
 }

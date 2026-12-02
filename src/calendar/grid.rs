@@ -34,7 +34,7 @@ pub(super) fn MonthGrid(
                             let date = day.date.clone();
                             move |_| on_select.call(date.clone())
                         },
-                        span { class: "calendar-month-number", "{day.number}" }
+                        span { class: "calendar-month-number", "data-calendar-date": "{day.date}", "{day.number}" }
                         for (index , event) in day.events.iter().take(3).enumerate() {
                             span { key: "{index}", class: "calendar-month-event", "{event.title}" }
                         }
@@ -84,7 +84,7 @@ pub(super) fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
                             key: "{day.date}",
                             aria_label: "{day.label}",
                             class: if day.date == today { "calendar-today" },
-                            span { class: "calendar-date-label", "{day.weekday} {day.number}" }
+                            span { class: "calendar-date-label", "data-calendar-date": "{day.date}", "{day.weekday} {day.number}" }
                         }
                     }
                 }
