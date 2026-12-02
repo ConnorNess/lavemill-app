@@ -445,6 +445,16 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
             else {
                 continue;
             };
+            if start >= end {
+                continue;
+            }
+            let last = end - Days::new(1);
+            let date = start.format("%-d %b %Y");
+            let date_range = if start == last {
+                format!("{date} (all day)")
+            } else {
+                format!("{date} to {} (all day)", last.format("%-d %b %Y"))
+            };
             for day in start
                 .max(range.first)
                 .iter_days()
@@ -456,6 +466,7 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
                     first_name: event.first_name.clone(),
                     description: description.clone(),
                     when: "All day".into(),
+                    date_range: date_range.clone(),
                     minutes: None,
                 });
             }
@@ -473,6 +484,14 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
                 start.with_timezone(&range.zone),
                 end.with_timezone(&range.zone),
             );
+            let start_label = start.format("%-d %b %Y, %H:%M %Z");
+            let date_range = if start == end {
+                start_label.to_string()
+            } else if start.date_naive() == end.date_naive() && start.offset() == end.offset() {
+                format!("{start_label} to {}", end.format("%H:%M %Z"))
+            } else {
+                format!("{start_label} to {}", end.format("%-d %b %Y, %H:%M %Z"))
+            };
             for day in start
                 .date_naive()
                 .max(range.first)
@@ -499,6 +518,7 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
                     first_name: event.first_name.clone(),
                     description: description.clone(),
                     when,
+                    date_range: date_range.clone(),
                     minutes: Some((first, until.max(first + 1))),
                 });
             }
@@ -683,6 +703,14 @@ mod tests {
         assert_eq!(weekend[0].events[1].minutes, Some((1410, 1440)));
         assert_eq!(weekend[1].events[1].minutes, Some((0, 180)));
         assert_eq!(weekend[1].events[1].title, "Busy");
+        assert_eq!(
+            weekend[1].events[1].date_range,
+            "28 Mar 2026, 23:30 GMT to 29 Mar 2026, 03:00 BST"
+        );
+        assert_eq!(
+            weekend[0].events[0].date_range,
+            "28 Mar 2026 to 29 Mar 2026 (all day)"
+        );
         assert_eq!(weekend[1].events[1].description, None);
         assert_eq!(weekend[0].events[0].first_name, "Connor");
         assert_eq!(
