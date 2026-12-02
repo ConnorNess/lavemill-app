@@ -6,7 +6,7 @@
 .calendar-toolbar h2 { font-size: 1.25rem; }
 .calendar-nav { display: flex; flex-wrap: wrap; gap: 6px; }
 .calendar-nav button { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; text-decoration: none; }
-.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button)) {
+.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button), .calendar-event-dialog .secondary-button) {
     border: 0;
     border-radius: 0;
     color: var(--theme-ink);
@@ -19,16 +19,16 @@
     background: var(--theme-accent);
     font-weight: 650;
 }
-.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings button):hover:not(:disabled) {
+.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings button, .calendar-event-dialog .secondary-button):hover:not(:disabled) {
     color: var(--theme-checkmark);
     background: var(--theme-accent-hover);
 }
-.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button)):focus-visible {
+.calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button), .calendar-event-dialog .secondary-button):focus-visible {
     outline-color: currentColor;
     outline-offset: -6px;
 }
 @media (forced-colors: active) {
-    .calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button)) {
+    .calendar-page :is(.calendar-nav button, .calendar-heading .secondary-button, .calendar-settings :is(select, button), .calendar-event-dialog .secondary-button) {
         border: 1px solid currentColor;
         clip-path: none;
     }
@@ -188,7 +188,11 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
-.calendar-event-dialog { overflow-wrap: anywhere; overscroll-behavior: contain; }
+.calendar-event-dialog.surface-panel {
+    background: linear-gradient(225deg, transparent var(--panel-corner), var(--theme-surface) var(--panel-corner));
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+}
 .calendar-event-byline { margin: 0; color: var(--muted); }
 .calendar-event-description { margin: 12px 0 0; white-space: pre-wrap; }
 @media (prefers-reduced-motion: no-preference) {
@@ -228,6 +232,7 @@
     .calendar-month-event, .calendar-month-more { font-size: 0.62rem; }
 }
 @media (forced-colors: active) {
+    .calendar-event-dialog.surface-panel { background: Canvas; border: 1px solid CanvasText; }
     :is(.calendar-today .calendar-date-label, .calendar-month-day-select[aria-current="date"] .calendar-month-number) {
         forced-color-adjust: none;
         background: Highlight;
