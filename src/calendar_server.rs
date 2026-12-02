@@ -19,7 +19,7 @@ use storage::{linked_calendar, replace_outlook_token};
 const GOOGLE_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const CALENDAR_LIST_URL: &str = "https://www.googleapis.com/calendar/v3/users/me/calendarList";
 const GOOGLE_SCOPES: &str = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly";
-const OUTLOOK_SCOPES: &str = "https://graph.microsoft.com/Calendars.ReadBasic offline_access";
+const OUTLOOK_SCOPES: &str = "https://graph.microsoft.com/Calendars.Read offline_access";
 const OUTLOOK_TOKEN_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
 const NONCE_BYTES: usize = 12;
 const CONNECTION_ERROR: &str = "Could not protect your calendar connection.";
@@ -46,6 +46,11 @@ struct LinkedCalendar {
 enum ProviderError {
     Reconnect,
     Unavailable,
+}
+
+struct AccessToken {
+    value: String,
+    scope: Option<String>,
 }
 
 #[derive(Clone)]
@@ -132,11 +137,12 @@ impl CalendarClient {
         user: i64,
         connection_id: &[u8],
         sealed: &[u8],
-    ) -> Result<String, ProviderError> {
+    ) -> Result<AccessToken, ProviderError> {
         #[derive(Deserialize)]
         struct Token {
             access_token: String,
             refresh_token: Option<String>,
+            scope: Option<String>,
         }
         #[derive(Deserialize)]
         struct TokenError {
@@ -188,7 +194,10 @@ impl CalendarClient {
                 .map_err(|_| ProviderError::Unavailable)?;
             }
         }
-        Ok(token.access_token)
+        Ok(AccessToken {
+            value: token.access_token,
+            scope: token.scope,
+        })
     }
 
     async fn calendar_choices(
@@ -224,7 +233,7 @@ impl CalendarClient {
                 .expect("Graph calendar URL is valid");
             url.query_pairs_mut().append_pair("$select", "id,name");
             let calendars = self
-                .graph_collection::<OutlookChoice>(url, &access_token)
+                .graph_collection::<OutlookChoice>(url, &access_token.value, false)
                 .await?;
             return Ok(calendars
                 .into_iter()
@@ -241,7 +250,7 @@ impl CalendarClient {
                 .0
                 .http
                 .get(CALENDAR_LIST_URL)
-                .bearer_auth(&access_token)
+                .bearer_auth(&access_token.value)
                 .query(&[(
                     "fields",
                     "items(id,summary,summaryOverride,accessRole),nextPageToken",
@@ -279,6 +288,7 @@ impl CalendarClient {
         &self,
         mut url: Url,
         access_token: &str,
+        prefer_text_body: bool,
     ) -> Result<Vec<T>, ProviderError> {
         #[derive(Deserialize)]
         struct Page<T> {
@@ -292,11 +302,11 @@ impl CalendarClient {
             if !is_graph_url(&url) {
                 return Err(ProviderError::Unavailable);
             }
-            let page: Page<T> = self
-                .0
-                .http
-                .get(url)
-                .bearer_auth(access_token)
+            let mut request = self.0.http.get(url).bearer_auth(access_token);
+            if prefer_text_body {
+                request = request.header("Prefer", "outlook.body-content-type=\"text\"");
+            }
+            let page: Page<T> = request
                 .send()
                 .await
                 .and_then(reqwest::Response::error_for_status)
@@ -367,7 +377,7 @@ impl CalendarClient {
         #[derive(Deserialize)]
         struct Token {
             refresh_token: String,
-            scope: String,
+            scope: Option<String>,
         }
 
         let error = "Could not authorize the calendar provider.";
@@ -390,7 +400,13 @@ impl CalendarClient {
             .json()
             .await
             .map_err(|_| error)?;
-        if token.refresh_token.is_empty() || !has_calendar_scope(self.0.provider, &token.scope) {
+        let granted = token
+            .scope
+            .as_deref()
+            .map_or(self.0.provider == Provider::Outlook, |scope| {
+                has_calendar_scope(self.0.provider, scope)
+            });
+        if token.refresh_token.is_empty() || !granted {
             return Err(error);
         }
         Ok(token.refresh_token)
@@ -450,7 +466,7 @@ fn has_calendar_scope(provider: Provider, granted: &str) -> bool {
             value
                 .rsplit('/')
                 .next()
-                .is_some_and(|scope| scope.eq_ignore_ascii_case("Calendars.ReadBasic"))
+                .is_some_and(|scope| scope.eq_ignore_ascii_case("Calendars.Read"))
         }),
     }
 }
@@ -629,10 +645,14 @@ mod tests {
 
     #[test]
     fn outlook_accepts_only_the_calendar_grant_and_graph_origin() {
-        assert!(has_calendar_scope(Provider::Outlook, "Calendars.ReadBasic"));
+        assert!(has_calendar_scope(Provider::Outlook, "Calendars.Read"));
         assert!(has_calendar_scope(
             Provider::Outlook,
-            "https://graph.microsoft.com/Calendars.ReadBasic"
+            "https://graph.microsoft.com/Calendars.Read"
+        ));
+        assert!(!has_calendar_scope(
+            Provider::Outlook,
+            "Calendars.ReadBasic"
         ));
         assert!(!has_calendar_scope(Provider::Outlook, "offline_access"));
         assert!(is_graph_url(

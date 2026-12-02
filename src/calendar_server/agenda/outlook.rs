@@ -1,4 +1,4 @@
-use super::{CalendarEvent, EventTime};
+use super::{description_from_html, CalendarEvent, EventTime};
 use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use chrono_tz::Tz;
 use serde::Deserialize;
@@ -7,6 +7,7 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase")]
 pub(super) struct OutlookEvent {
     subject: Option<String>,
+    body: Option<OutlookBody>,
     sensitivity: Option<String>,
     is_cancelled: bool,
     is_all_day: bool,
@@ -14,6 +15,13 @@ pub(super) struct OutlookEvent {
     end: Option<OutlookTime>,
     original_start_time_zone: Option<String>,
     original_end_time_zone: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OutlookBody {
+    content_type: String,
+    content: String,
 }
 
 #[derive(Deserialize)]
@@ -43,11 +51,21 @@ impl OutlookEvent {
                 })
             }
         };
+        let private = self.sensitivity.as_deref() != Some("normal");
+        let description = if private {
+            None
+        } else {
+            self.body.and_then(|body| match body.content_type.as_str() {
+                "text" => Some(body.content),
+                "html" => description_from_html(&body.content),
+                _ => None,
+            })
+        };
         Some(CalendarEvent {
             first_name: String::new(),
             summary: self.subject,
-            description: None,
-            visibility: (self.sensitivity.as_deref() != Some("normal")).then(|| "private".into()),
+            description,
+            visibility: private.then(|| "private".into()),
             status: None,
             start: Some(normalize_time(
                 start,
@@ -110,6 +128,10 @@ mod tests {
         };
         let mut event = OutlookEvent {
             subject: Some("Personal plans".into()),
+            body: Some(OutlookBody {
+                content_type: "text".into(),
+                content: "Sensitive description".into(),
+            }),
             sensitivity: Some("personal".into()),
             is_cancelled: false,
             is_all_day: true,
@@ -118,13 +140,19 @@ mod tests {
             original_start_time_zone: Some("W. Europe Standard Time".into()),
             original_end_time_zone: Some("W. Europe Standard Time".into()),
         };
-        let entry = today.agenda_entry(event.normalize().unwrap()).unwrap();
+        let normalized = event.normalize().unwrap();
+        assert_eq!(normalized.description, None);
+        let entry = today.agenda_entry(normalized).unwrap();
         assert_eq!(entry.day, date("2026-03-29"));
         assert_eq!(entry.entry.title, "Busy");
         assert_eq!(entry.entry.when, "All day");
 
         event = OutlookEvent {
             subject: Some("Recurring appointment".into()),
+            body: Some(OutlookBody {
+                content_type: "text".into(),
+                content: "First line\nSecond line with literal <text>".into(),
+            }),
             sensitivity: Some("normal".into()),
             is_cancelled: false,
             is_all_day: false,
@@ -133,7 +161,12 @@ mod tests {
             original_start_time_zone: None,
             original_end_time_zone: None,
         };
-        let entry = today.agenda_entry(event.normalize().unwrap()).unwrap();
+        let normalized = event.normalize().unwrap();
+        assert_eq!(
+            normalized.visible_description(),
+            Some("First line\nSecond line with literal <text>")
+        );
+        let entry = today.agenda_entry(normalized).unwrap();
         assert_eq!(entry.entry.title, "Recurring appointment");
         assert_eq!(entry.entry.when, "11:00–12:00");
     }

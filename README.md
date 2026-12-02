@@ -50,7 +50,7 @@ Register the exact callback URL at `LAVEMILL_ORIGIN` with each provider. Open La
 | Provider | Setup | Callback path |
 | --- | --- | --- |
 | Google | Enable Calendar API and create a Web OAuth client. Add test users if the app is in Testing mode. | `/calendar/google/callback` |
-| Outlook | Register an Entra Web app for personal Microsoft accounts. Grant delegated `Calendars.ReadBasic`. | `/calendar/outlook/callback` |
+| Outlook | Register an Entra Web app for personal Microsoft accounts. Grant delegated `Calendars.Read`. | `/calendar/outlook/callback` |
 
 Set `LAVEMILL_GOOGLE_CLIENT_ID`, `LAVEMILL_GOOGLE_CLIENT_SECRET`, and `LAVEMILL_GOOGLE_TOKEN_KEY`. For Outlook, use the corresponding `LAVEMILL_OUTLOOK_` variables and the Entra secret value.
 
@@ -60,7 +60,7 @@ Generate a separate token key for each provider. Keep the keys across deploys an
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-In **Calendar → Manage calendars**, connect the provider, pick a calendar, and enable **Share with household** to show its events on Home. Private events appear as Busy.
+In **Calendar → Manage calendars**, connect the provider, pick a calendar, and enable **Share with household**. Home shows each event’s title and the sharing member’s first name. Calendar also shows description previews and lets household members open the full event details. Private events appear as Busy.
 
 ### Deploy the public OAuth pages
 
@@ -81,7 +81,9 @@ Recreating the container picks up changes to the bind-mounted source with releas
 
 ### Outlook consent links
 
-For personal Microsoft accounts, Microsoft Graph supports delegated `Calendars.ReadBasic` without admin consent. The app requests `offline_access` for refresh tokens. This flow has no Google-style Testing-to-production switch or publisher verification requirement. Microsoft’s publisher verification affects consent policies for organizational tenants. [Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#calendarsreadbasic) · [Publisher verification](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview)
+For personal Microsoft accounts, Lavemill requests delegated `Calendars.Read` for full event descriptions and `offline_access` for refresh tokens. Existing `Calendars.ReadBasic` connections can still show basic event details. To enable descriptions, add `Calendars.Read` to the app registration, choose **Calendar → Manage calendars → Reconnect Outlook**, and then select the calendar and turn sharing back on. [Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#calendarsread)
+
+This flow has no Google-style Testing-to-production switch or publisher verification requirement. Microsoft’s publisher verification affects consent policies for organizational tenants. [Publisher verification](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview)
 
 In **Microsoft Entra → App registrations → Lavemill → Branding & properties**, set the **Privacy statement URL** and **Terms of service URL** to the same public `/privacy` and `/terms` HTTPS URLs. If using the Microsoft Graph-format app manifest, these are the `info.privacy` and `info.termsOfService` fields. Microsoft recommends both links for apps available to personal Microsoft accounts and documents a consent alert for missing links on multitenant apps. Verify with a personal Outlook account by connecting in **Calendar → Manage calendars** and sharing a calendar. [Microsoft consent links](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-terms-of-service-privacy-statement) · [Microsoft Graph app manifest](https://learn.microsoft.com/en-us/entra/identity-platform/reference-microsoft-graph-app-manifest#info-attribute)
 

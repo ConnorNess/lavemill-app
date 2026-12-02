@@ -1,4 +1,4 @@
-use super::{CalendarClient, CalendarClients, ProviderError, Url};
+use super::{has_calendar_scope, CalendarClient, CalendarClients, ProviderError, Url};
 use crate::{
     accounts::database_error,
     auth::server::{connection, run_blocking},
@@ -237,14 +237,28 @@ impl CalendarClient {
                 .pop_if_empty()
                 .push(&source.id)
                 .push("calendarView");
-            url.query_pairs_mut().extend_pairs([
-                ("startDateTime", start),
-                ("endDateTime", end),
-                ("$select", "subject,sensitivity,isCancelled,isAllDay,start,end,originalStartTimeZone,originalEndTimeZone"),
-            ]);
-            let events = self
-                .graph_collection::<OutlookEvent>(url, &access_token)
-                .await?;
+            url.query_pairs_mut()
+                .extend_pairs([("startDateTime", start), ("endDateTime", end)]);
+            const OUTLOOK_EVENT_FIELDS: &str =
+                "subject,sensitivity,isCancelled,isAllDay,start,end,originalStartTimeZone,originalEndTimeZone";
+            let load_events = |with_body| {
+                let mut url = url.clone();
+                let mut fields = OUTLOOK_EVENT_FIELDS.to_owned();
+                if with_body {
+                    fields.push_str(",body");
+                }
+                url.query_pairs_mut().append_pair("$select", &fields);
+                self.graph_collection::<OutlookEvent>(url, &access_token.value, with_body)
+            };
+            let scope = access_token.scope.as_deref();
+            let with_body = include_descriptions
+                && scope.is_none_or(|scope| has_calendar_scope(Provider::Outlook, scope));
+            let events = match load_events(with_body).await {
+                // The scope field is optional in a Microsoft refresh response. Try basic
+                // fields when an older grant cannot load the body and omitted its scope.
+                Err(_) if with_body && scope.is_none() => load_events(false).await?,
+                result => result?,
+            };
             return Ok(events
                 .into_iter()
                 .filter_map(OutlookEvent::normalize)
@@ -270,7 +284,7 @@ impl CalendarClient {
                 .0
                 .http
                 .get(url.clone())
-                .bearer_auth(&access_token)
+                .bearer_auth(&access_token.value)
                 .query(&[
                     ("timeMin", start),
                     ("timeMax", end),
@@ -289,7 +303,14 @@ impl CalendarClient {
                 .json()
                 .await
                 .map_err(|_| ProviderError::Unavailable)?;
-            events.extend(page.items);
+            events.extend(page.items.into_iter().map(|mut event| {
+                event.description = if event.is_private() {
+                    None
+                } else {
+                    event.description.as_deref().and_then(google_description)
+                };
+                event
+            }));
             page_token = page.next_page_token;
             if page_token.is_none() {
                 return Ok(events);
@@ -345,23 +366,29 @@ impl CalendarEvent {
         Some(title.cloned().unwrap_or_else(|| "Busy".to_owned()))
     }
 
-    fn visible_description(&self) -> Option<String> {
+    fn visible_description(&self) -> Option<&str> {
         if self.is_private() {
             return None;
         }
-        let description = self.description.as_deref()?.trim();
-        let text = if (description.contains('<') && description.contains('>'))
-            || (description.contains('&') && description.contains(';'))
-        {
-            html2text::config::plain_no_decorate()
-                .string_from_read(description.as_bytes(), description.len().max(8))
-                .ok()?
-        } else {
-            description.to_owned()
-        };
-        let text = text.trim();
-        (!text.is_empty()).then(|| text.to_owned())
+        let text = self.description.as_deref()?.trim();
+        (!text.is_empty()).then_some(text)
     }
+}
+
+fn google_description(description: &str) -> Option<String> {
+    if (description.contains('<') && description.contains('>'))
+        || (description.contains('&') && description.contains(';'))
+    {
+        description_from_html(description)
+    } else {
+        Some(description.to_owned())
+    }
+}
+
+fn description_from_html(description: &str) -> Option<String> {
+    html2text::config::plain_no_decorate()
+        .string_from_read(description.as_bytes(), description.len().max(8))
+        .ok()
 }
 
 struct ViewPeriod {
@@ -436,7 +463,7 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
         let Some(title) = event.visible_title() else {
             continue;
         };
-        let description = event.visible_description();
+        let description = event.visible_description().map(str::to_owned);
         let (Some(start), Some(end)) = (event.start, event.end) else {
             continue;
         };
@@ -696,7 +723,7 @@ mod tests {
         private.visibility = Some("private".into());
         private.description = Some("Private provider description".into());
         let mut all_day = event("2026-03-28", "2026-03-30", true);
-        all_day.description = Some("<p>Bring <b>tea</b> &amp; cake.</p>".into());
+        all_day.description = google_description("<p>Bring <b>tea</b> &amp; cake.</p>");
         fill_view_days(&mut period.data.days, period.range, vec![private, all_day]);
         let weekend = &period.data.days[5..];
         assert_eq!(weekend[0].events[0].minutes, None);
