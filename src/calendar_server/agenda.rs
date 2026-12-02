@@ -50,6 +50,7 @@ struct CalendarEvent {
     #[serde(skip)]
     first_name: String,
     summary: Option<String>,
+    description: Option<String>,
     visibility: Option<String>,
     status: Option<String>,
     start: Option<EventTime>,
@@ -95,7 +96,7 @@ impl CalendarClients {
         }
         let zone = household_time::time_zone()?;
         let today = DateRange::day(zone, Utc::now().with_timezone(&zone).date_naive());
-        Ok(Some(self.shared_events(today).await?.agenda(today)))
+        Ok(Some(self.shared_events(today, false).await?.agenda(today)))
     }
 
     pub async fn calendar_view(
@@ -113,7 +114,7 @@ impl CalendarClients {
         let mut view = period.data;
         view.configured = self.has_calendar_provider();
         if view.configured {
-            let events = self.shared_events(period.range).await?;
+            let events = self.shared_events(period.range, true).await?;
             view.has_shared_calendars = events.has_shared_calendars;
             view.incomplete = events.incomplete;
             fill_view_days(&mut view.days, period.range, events.events);
@@ -121,7 +122,11 @@ impl CalendarClients {
         Ok(view)
     }
 
-    async fn shared_events(&self, range: DateRange) -> Result<SharedEvents, &'static str> {
+    async fn shared_events(
+        &self,
+        range: DateRange,
+        include_descriptions: bool,
+    ) -> Result<SharedEvents, &'static str> {
         let (start, end) = range
             .bounds()
             .ok_or("Could not determine the calendar date range.")?;
@@ -139,7 +144,7 @@ impl CalendarClients {
             requests.spawn(async move {
                 let result = tokio::time::timeout(
                     Duration::from_secs(10),
-                    client.events_in_range(&source, &start, &end),
+                    client.events_in_range(&source, &start, &end, include_descriptions),
                 )
                 .await
                 .unwrap_or(Err(ProviderError::Unavailable));
@@ -219,6 +224,7 @@ impl CalendarClient {
         source: &SharedCalendar,
         start: &str,
         end: &str,
+        include_descriptions: bool,
     ) -> Result<Vec<CalendarEvent>, ProviderError> {
         let access_token = self
             .access_token(source.user, &source.connection_id, &source.token)
@@ -254,6 +260,11 @@ impl CalendarClient {
             .push("events");
         let mut events = Vec::new();
         let mut page_token = None;
+        let fields = if include_descriptions {
+            "items(summary,description,visibility,status,start,end),nextPageToken"
+        } else {
+            "items(summary,visibility,status,start,end),nextPageToken"
+        };
         loop {
             let mut request = self
                 .0
@@ -265,10 +276,7 @@ impl CalendarClient {
                     ("timeMax", end),
                     ("singleEvents", "true"),
                     ("showDeleted", "false"),
-                    (
-                        "fields",
-                        "items(summary,visibility,status,start,end),nextPageToken",
-                    ),
+                    ("fields", fields),
                 ]);
             if let Some(token) = page_token {
                 request = request.query(&[("pageToken", token)]);
@@ -319,11 +327,15 @@ fn list_shared(db: &Connection) -> Result<Vec<SharedCalendar>, &'static str> {
 }
 
 impl CalendarEvent {
+    fn is_private(&self) -> bool {
+        matches!(self.visibility.as_deref(), Some("private" | "confidential"))
+    }
+
     fn visible_title(&self) -> Option<String> {
         if self.status.as_deref() == Some("cancelled") {
             return None;
         }
-        let title = if matches!(self.visibility.as_deref(), Some("private" | "confidential")) {
+        let title = if self.is_private() {
             None
         } else {
             self.summary
@@ -331,6 +343,24 @@ impl CalendarEvent {
                 .filter(|title| !title.trim().is_empty())
         };
         Some(title.cloned().unwrap_or_else(|| "Busy".to_owned()))
+    }
+
+    fn visible_description(&self) -> Option<String> {
+        if self.is_private() {
+            return None;
+        }
+        let description = self.description.as_deref()?.trim();
+        let text = if (description.contains('<') && description.contains('>'))
+            || (description.contains('&') && description.contains(';'))
+        {
+            html2text::config::plain_no_decorate()
+                .string_from_read(description.as_bytes(), description.len().max(8))
+                .ok()?
+        } else {
+            description.to_owned()
+        };
+        let text = text.trim();
+        (!text.is_empty()).then(|| text.to_owned())
     }
 }
 
@@ -406,6 +436,7 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
         let Some(title) = event.visible_title() else {
             continue;
         };
+        let description = event.visible_description();
         let (Some(start), Some(end)) = (event.start, event.end) else {
             continue;
         };
@@ -422,6 +453,8 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
                 let index = (day - range.first).num_days() as usize;
                 days[index].events.push(CalendarViewEvent {
                     title: title.clone(),
+                    first_name: event.first_name.clone(),
+                    description: description.clone(),
                     when: "All day".into(),
                     minutes: None,
                 });
@@ -463,6 +496,8 @@ fn fill_view_days(days: &mut [CalendarDay], range: DateRange, events: Vec<Calend
                 let index = (day - range.first).num_days() as usize;
                 days[index].events.push(CalendarViewEvent {
                     title: title.clone(),
+                    first_name: event.first_name.clone(),
+                    description: description.clone(),
                     when,
                     minutes: Some((first, until.max(first + 1))),
                 });
@@ -604,6 +639,7 @@ mod tests {
         CalendarEvent {
             first_name: "Connor".into(),
             summary: Some("Family event".into()),
+            description: None,
             visibility: None,
             status: Some("confirmed".into()),
             start: Some(time(start)),
@@ -638,13 +674,21 @@ mod tests {
         assert_eq!(period.data.label, "23 Mar -> 29 Mar 2026");
         let mut private = event("2026-03-28T23:30:00Z", "2026-03-29T02:00:00Z", false);
         private.visibility = Some("private".into());
-        let all_day = event("2026-03-28", "2026-03-30", true);
+        private.description = Some("Private provider description".into());
+        let mut all_day = event("2026-03-28", "2026-03-30", true);
+        all_day.description = Some("<p>Bring <b>tea</b> &amp; cake.</p>".into());
         fill_view_days(&mut period.data.days, period.range, vec![private, all_day]);
         let weekend = &period.data.days[5..];
         assert_eq!(weekend[0].events[0].minutes, None);
         assert_eq!(weekend[0].events[1].minutes, Some((1410, 1440)));
         assert_eq!(weekend[1].events[1].minutes, Some((0, 180)));
         assert_eq!(weekend[1].events[1].title, "Busy");
+        assert_eq!(weekend[1].events[1].description, None);
+        assert_eq!(weekend[0].events[0].first_name, "Connor");
+        assert_eq!(
+            weekend[0].events[0].description.as_deref(),
+            Some("Bring tea & cake.")
+        );
         assert!(period.data.days[0].events.is_empty());
     }
 

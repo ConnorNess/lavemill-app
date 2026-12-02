@@ -36,7 +36,9 @@ pub(super) fn MonthGrid(
                         },
                         span { class: "calendar-month-number", "data-calendar-date": "{day.date}", "{day.number}" }
                         for (index , event) in day.events.iter().take(3).enumerate() {
-                            span { key: "{index}", class: "calendar-month-event", "{event.title}" }
+                            span { key: "{index}", class: "calendar-month-event",
+                                {event_preview(event)}
+                            }
                         }
                         if day.events.len() > 3 {
                             span { class: "calendar-month-more", "+{day.events.len() - 3} more" }
@@ -57,8 +59,7 @@ pub(super) fn MonthGrid(
                     ul { class: "item-list",
                         for (index , event) in day.events.iter().enumerate() {
                             li { key: "{index}", class: "calendar-day-event",
-                                span { "{event.title}" }
-                                span { class: "row-note", "{event.when}" }
+                                {event_preview(event)}
                             }
                         }
                     }
@@ -96,7 +97,7 @@ pub(super) fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
                             class: "item-list",
                             aria_label: "All-day events on {day.label}",
                             for (index , event) in day.events.iter().filter(|event| event.minutes.is_none()).enumerate() {
-                                li { key: "{index}", "{event.title}" }
+                                li { key: "{index}", {event_preview(event)} }
                             }
                         }
                     }
@@ -118,14 +119,25 @@ pub(super) fn WeekGrid(days: Vec<CalendarDay>, today: String) -> Element {
                                     class: "calendar-timed-event",
                                     style: block.style(),
                                     title: "{block.event.title} — {block.event.when}",
-                                    span { class: "calendar-timed-title", "{block.event.title}" }
-                                    span { class: "calendar-timed-time", "{block.event.when}" }
+                                    {event_preview(block.event)}
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+fn event_preview(event: &CalendarViewEvent) -> Element {
+    rsx! {
+        span { class: "calendar-event-summary",
+            strong { "{event.title}" }
+            span { "· {event.first_name}" }
+        }
+        if let Some(description) = &event.description {
+            span { class: "calendar-event-preview", "{description}" }
         }
     }
 }
@@ -157,7 +169,8 @@ fn scheduled_blocks(events: &[CalendarViewEvent]) -> Vec<ScheduledBlock<'_>> {
         .iter()
         .filter_map(|event| Some((event, event.minutes?)))
     {
-        let end = end.max(start + 24).min(1440);
+        // Leave room for the summary and one line of description at the week grid's hour height.
+        let end = end.max(start + 42).min(1440);
         if start >= group_end {
             for block in &mut blocks[group_start..] {
                 block.lanes = lane_ends.len();
@@ -198,6 +211,8 @@ mod tests {
         let event = |start, end| CalendarViewEvent {
             minutes: Some((start, end)),
             title: "Event".into(),
+            first_name: "Sam".into(),
+            description: None,
             when: String::new(),
         };
         let events = [

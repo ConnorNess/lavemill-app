@@ -133,7 +133,7 @@ fn CalendarSharing(
                     }
                 } else {
                     p {
-                        "Share this calendar to show event titles and times to signed-in household members. Events marked private appear as Busy."
+                        "Share this calendar to show event titles, times, and available descriptions to signed-in household members. Events marked private appear as Busy."
                     }
                     Button {
                         style: ButtonStyle::Primary,

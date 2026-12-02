@@ -127,6 +127,8 @@ pub struct CalendarDay {
 #[derive(Clone, Deserialize, PartialEq, Serialize)]
 pub struct CalendarViewEvent {
     pub title: String,
+    pub first_name: String,
+    pub description: Option<String>,
     pub when: String,
     pub minutes: Option<(u32, u32)>,
 }

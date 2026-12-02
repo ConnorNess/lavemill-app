@@ -46,6 +46,7 @@ impl OutlookEvent {
         Some(CalendarEvent {
             first_name: String::new(),
             summary: self.subject,
+            description: None,
             visibility: (self.sensitivity.as_deref() != Some("normal")).then(|| "private".into()),
             status: None,
             start: Some(normalize_time(
