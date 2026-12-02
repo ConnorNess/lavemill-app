@@ -289,6 +289,7 @@ fn CalendarCardPreview() -> Element {
 #[component]
 pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<String>) -> Element {
     let mut manage_open = use_signal(|| notice.is_some());
+    let mut manage_toggling = use_signal(|| false);
     let mut command_notice = use_signal(|| None::<String>);
     let mut revision = use_signal(|| 0_u64);
     let mut pending = use_signal(|| false);
@@ -356,7 +357,18 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
                     style: ButtonStyle::Secondary,
                     aria_expanded: manage_open(),
                     aria_controls: "calendar-connections",
-                    onclick: move |_| manage_open.toggle(),
+                    onclick: move |_| {
+                        if manage_toggling() {
+                            return;
+                        }
+                        let open = !manage_open();
+                        manage_toggling.set(true);
+                        spawn(async move {
+                            prepare_management_transition(open).await;
+                            manage_open.set(open);
+                            manage_toggling.set(false);
+                        });
+                    },
                     "Manage calendars"
                 }
             }
@@ -375,8 +387,23 @@ pub fn Calendar(view: Option<String>, date: Option<String>, notice: Option<Strin
                     p { a { href: "/privacy", "Calendar privacy policy" } }
                 }
             }
-            CalendarPeriod { view, date, revision: revision() }
+            div { id: "calendar-period-content",
+                CalendarPeriod { view, date, revision: revision() }
+            }
         }
+    }
+}
+
+async fn prepare_management_transition(open: bool) {
+    let mut browser = document::eval(
+        r#"
+        const open = await dioxus.recv();
+        try { await window.lavemillPrepareCalendarManagement?.(open); }
+        finally { dioxus.send(true); }
+        "#,
+    );
+    if browser.send(open).is_ok() {
+        let _ = browser.recv::<bool>().await;
     }
 }
 

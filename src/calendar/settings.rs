@@ -8,13 +8,13 @@ use dioxus::prelude::*;
 #[component]
 pub(super) fn CalendarConnection(provider: Provider, revision: u64) -> Element {
     let commands = use_context::<CalendarCommands>();
-    let status = use_server_future(use_reactive!(|(revision,)| async move {
+    let status = use_resource(use_reactive!(|(revision,)| async move {
         let _ = revision;
         match provider {
             Provider::Google => connection_status().await,
             Provider::Outlook => outlook_status().await,
         }
-    }))?;
+    }));
     let status = status.read();
     let name = provider.label();
     rsx! {

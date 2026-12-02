@@ -4,50 +4,37 @@
     let active;
     let generation = 0;
 
-    window.lavemillPrepareCalendarGrid = async (mode, period, dates) => {
-        const grid = document.getElementById("calendar-period-grid");
-        if (!grid || motion.matches || !document.startViewTransition) return;
-
+    async function canAnimate(element) {
+        if (!element || motion.matches || !document.startViewTransition) return false;
         const request = ++generation;
         if (active) {
             active.cancel();
             await active.finished;
         }
-        if (request !== generation || !grid.isConnected) return;
+        return request === generation && element.isConnected && !motion.matches;
+    }
 
-        const layoutChange = grid.dataset.calendarMode !== mode;
-        const oldPeriod = grid.dataset.calendarPeriod;
-        if (!layoutChange && oldPeriod === period) return;
-
-        const direction = period < oldPeriod ? "backward" : "forward";
-        const incoming = new Set(layoutChange ? dates : []);
-        const shared = new Set(Array.from(grid.querySelectorAll("[data-calendar-date]"))
-            .map(label => label.dataset.calendarDate)
-            .filter(date => incoming.has(date)));
-        const named = new Set();
-        const nameDates = () => {
-            for (const label of grid.querySelectorAll("[data-calendar-date]")) {
-                const date = label.dataset.calendarDate;
-                if (!shared.has(date)) continue;
-                label.style.viewTransitionName = `calendar-date-${date}`;
-                label.style.viewTransitionClass = "calendar-transition-date";
-                named.add(label);
-            }
-        };
-
-        await new Promise(ready => {
-            root.classList.add("calendar-grid-transition");
-            if (!layoutChange) root.dataset.calendarSlide = direction;
-            grid.style.viewTransitionName = "calendar-grid";
-            nameDates();
+    function prepareTransition({ target, attributes, updated, className, direction, nameParts }) {
+        return new Promise(ready => {
+            const named = new Set();
+            const name = (element, transitionName, transitionClass = "") => {
+                if (!element) return;
+                element.style.viewTransitionName = transitionName;
+                element.style.viewTransitionClass = transitionClass;
+                named.add(element);
+            };
+            root.classList.add(className);
+            if (direction) root.dataset.calendarSlide = direction;
+            nameParts(name);
 
             let release;
-            const transition = document.startViewTransition(() => new Promise(updated => {
+            const transition = document.startViewTransition(() => new Promise(rendered => {
                 const observer = new MutationObserver(() => {
-                    if (grid.dataset.calendarMode !== mode || grid.dataset.calendarPeriod !== period) return;
-                    nameDates();
+                    if (!updated()) return;
+                    nameParts(name);
                     release();
                 });
+                // Release the snapshot if navigation cancels the render that was meant to update it.
                 const timeout = setTimeout(() => {
                     transition.skipTransition();
                     release();
@@ -55,22 +42,21 @@
                 release = () => {
                     observer.disconnect();
                     clearTimeout(timeout);
-                    updated();
+                    rendered();
                 };
-                observer.observe(grid, {
+                observer.observe(target, {
                     attributes: true,
-                    attributeFilter: ["data-calendar-mode", "data-calendar-period"],
+                    attributeFilter: attributes,
                 });
                 ready();
             }));
             transition.ready.catch(() => {});
             const finished = transition.finished.catch(() => {}).finally(() => {
-                root.classList.remove("calendar-grid-transition");
+                root.classList.remove(className);
                 delete root.dataset.calendarSlide;
-                grid.style.viewTransitionName = "";
-                for (const label of named) {
-                    label.style.viewTransitionName = "";
-                    label.style.viewTransitionClass = "";
+                for (const element of named) {
+                    element.style.viewTransitionName = "";
+                    element.style.viewTransitionClass = "";
                 }
                 active = undefined;
             });
@@ -81,6 +67,64 @@
                     release?.();
                 },
             };
+        });
+    }
+
+    window.lavemillPrepareCalendarGrid = async (mode, period, dates) => {
+        const grid = document.getElementById("calendar-period-grid");
+        if (!await canAnimate(grid)) return;
+
+        const layoutChange = grid.dataset.calendarMode !== mode;
+        const oldPeriod = grid.dataset.calendarPeriod;
+        if (!layoutChange && oldPeriod === period) return;
+
+        const shared = new Set();
+        const dateLabels = "[data-calendar-date]";
+        if (layoutChange) {
+            const incoming = new Set(dates);
+            for (const label of grid.querySelectorAll(dateLabels)) {
+                if (incoming.has(label.dataset.calendarDate)) shared.add(label.dataset.calendarDate);
+            }
+        }
+        const direction = period < oldPeriod ? "backward" : "forward";
+        return prepareTransition({
+            target: grid,
+            attributes: ["data-calendar-mode", "data-calendar-period"],
+            updated: () => grid.dataset.calendarMode === mode && grid.dataset.calendarPeriod === period,
+            className: "calendar-grid-transition",
+            direction: layoutChange ? undefined : direction,
+            nameParts(name) {
+                name(grid, "calendar-grid");
+                if (!layoutChange) return;
+                for (const label of grid.querySelectorAll(dateLabels)) {
+                    const date = label.dataset.calendarDate;
+                    if (shared.has(date)) name(label, `calendar-date-${date}`, "calendar-transition-date");
+                }
+            },
+        });
+    };
+
+    window.lavemillPrepareCalendarManagement = async open => {
+        const connections = document.getElementById("calendar-connections");
+        const content = document.getElementById("calendar-period-content");
+        if (!connections || !content) return;
+
+        if (!open && connections.contains(document.activeElement)) {
+            document.querySelector('[aria-controls="calendar-connections"]')?.focus({ preventScroll: true });
+        }
+        if (!await canAnimate(connections) || connections.hidden === !open) return;
+
+        return prepareTransition({
+            target: connections,
+            attributes: ["hidden"],
+            updated: () => connections.hidden === !open,
+            className: "calendar-management-transition",
+            nameParts(name) {
+                name(content, "calendar-content");
+                const [google, outlook] = connections.querySelectorAll(".calendar-settings");
+                name(google, "calendar-google-card");
+                name(outlook, "calendar-outlook-card");
+            },
         });
     };
 })();
