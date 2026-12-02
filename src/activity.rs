@@ -1,8 +1,56 @@
-use crate::ui::{Heading, Notice, NoticeKind};
+use crate::ui::{Button, Heading, Notice, NoticeKind};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
 const STEAM_ICON: Asset = asset!("/assets/steam.svg");
+
+#[derive(Clone, Copy, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum ActivityFocus {
+    #[default]
+    Active,
+    All,
+}
+
+#[cfg(target_arch = "wasm32")]
+fn activity_focus_storage_key(session: crate::auth::Session) -> Option<String> {
+    let Some(Ok(Some(crate::auth::Viewer::Member(member)))) = session.viewer() else {
+        return None;
+    };
+    Some(format!("lavemill:activity-focus:{}", member.id))
+}
+
+pub(super) fn use_activity_focus() -> Signal<Option<ActivityFocus>> {
+    let focus = use_signal(|| None::<ActivityFocus>);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let session = use_context::<crate::auth::Session>();
+        use_future(move || {
+            let mut focus = focus;
+            async move {
+                let Some(key) = activity_focus_storage_key(session) else {
+                    return;
+                };
+                let mut storage = document::eval(
+                    r#"
+                    const key = await dioxus.recv();
+                    let saved = null;
+                    try { saved = localStorage.getItem(key); } catch {}
+                    dioxus.send(saved);
+                    "#,
+                );
+                if storage.send(key).is_ok() {
+                    if let Ok(Some(saved)) = storage.recv::<Option<ActivityFocus>>().await {
+                        if focus.peek().is_none() {
+                            focus.set(Some(saved));
+                        }
+                    }
+                }
+            }
+        });
+    }
+    focus
+}
 
 #[derive(Deserialize, Serialize)]
 struct ActivitySnapshot {
@@ -171,21 +219,20 @@ fn plex_status(
 #[component]
 fn ActivityPlaceholder(loading: bool) -> Element {
     rsx! {
-        section { class: "activity-section", aria_labelledby: "user-activity-heading",
-            Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
-            Notice { kind: NoticeKind::Status, class: "activity-placeholder",
-                if loading {
-                    "Loading activity…"
-                } else {
-                    span { class: "activity-empty", "NO ACTIVITY" }
-                }
+        Notice { kind: NoticeKind::Status, class: "activity-placeholder",
+            if loading {
+                "Loading activity…"
+            } else {
+                span { class: "activity-empty", "NO ACTIVITY" }
             }
         }
     }
 }
 
 #[component]
-pub(super) fn ActivitySection(active_only: bool) -> Element {
+pub(super) fn ActivitySection(mut focus: Signal<Option<ActivityFocus>>) -> Element {
+    #[cfg(target_arch = "wasm32")]
+    let session = use_context::<crate::auth::Session>();
     let initial = use_resource(user_activity);
     let refreshed = use_signal(|| None::<ActivitySnapshot>);
     let refresh_failed = use_signal(|| false);
@@ -212,18 +259,17 @@ pub(super) fn ActivitySection(active_only: bool) -> Element {
         .as_ref()
         .or_else(|| initial.as_ref()?.as_ref().ok());
     let refresh_failed = refresh_failed();
+    let selected = focus().unwrap_or_default();
     let has_activity = |row: &ActivityRow| !refresh_failed && !row.activities.is_empty();
     let mut rows = snapshot
         .into_iter()
         .flat_map(|snapshot| &snapshot.rows)
-        .filter(|row| !active_only || has_activity(row))
+        .filter(|row| selected == ActivityFocus::All || has_activity(row))
         .peekable();
-    if snapshot.is_none() || (active_only && rows.peek().is_none()) {
-        return rsx! { ActivityPlaceholder { loading: initial.is_none() && snapshot.is_none() } };
-    }
-    rsx! {
-        section { class: "activity-section", aria_labelledby: "user-activity-heading",
-            Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
+    let content = if rows.peek().is_none() {
+        rsx! { ActivityPlaceholder { loading: initial.is_none() && snapshot.is_none() } }
+    } else {
+        rsx! {
             ul { class: "activity-list", tabindex: "0", aria_labelledby: "user-activity-heading",
                 for row in rows {
                     li { class: "activity-person", key: "{row.member_id}",
@@ -264,6 +310,34 @@ pub(super) fn ActivitySection(active_only: bool) -> Element {
                     }
                 }
             }
+        }
+    };
+    rsx! {
+        section { class: "activity-section", aria_labelledby: "user-activity-heading",
+            Heading { id: "user-activity-heading", class: "sr-only", "Activity" }
+            div { class: "activity-focus-controls", role: "group", aria_label: "User activity focus",
+                for (mode, label) in [(ActivityFocus::Active, "Active only"), (ActivityFocus::All, "All users")] {
+                    Button {
+                        class: "activity-focus-button",
+                        aria_pressed: selected == mode,
+                        onclick: move |_| {
+                            focus.set(Some(mode));
+                            #[cfg(target_arch = "wasm32")]
+                            if let Some(key) = activity_focus_storage_key(session) {
+                                let value = match mode {
+                                    ActivityFocus::Active => "active",
+                                    ActivityFocus::All => "all",
+                                };
+                                let _ = document::eval(&format!(
+                                    "try {{ localStorage.setItem('{key}', '{value}'); }} catch {{}}"
+                                ));
+                            }
+                        },
+                        "{label}"
+                    }
+                }
+            }
+            {content}
         }
     }
 }
