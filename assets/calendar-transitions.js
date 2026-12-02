@@ -2,19 +2,25 @@
     const root = document.documentElement;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let active;
+    let generation = 0;
 
     window.lavemillPrepareCalendarGrid = async (mode, period, dates) => {
         const grid = document.getElementById("calendar-period-grid");
-        if (!grid || grid.dataset.calendarMode === mode ||
-            motion.matches || !document.startViewTransition) return;
+        if (!grid || motion.matches || !document.startViewTransition) return;
 
+        const request = ++generation;
         if (active) {
             active.cancel();
             await active.finished;
         }
-        if (!grid.isConnected) return;
+        if (request !== generation || !grid.isConnected) return;
 
-        const incoming = new Set(dates);
+        const layoutChange = grid.dataset.calendarMode !== mode;
+        const oldPeriod = grid.dataset.calendarPeriod;
+        if (!layoutChange && oldPeriod === period) return;
+
+        const direction = period < oldPeriod ? "backward" : "forward";
+        const incoming = new Set(layoutChange ? dates : []);
         const shared = new Set(Array.from(grid.querySelectorAll("[data-calendar-date]"))
             .map(label => label.dataset.calendarDate)
             .filter(date => incoming.has(date)));
@@ -31,6 +37,7 @@
 
         await new Promise(ready => {
             root.classList.add("calendar-grid-transition");
+            if (!layoutChange) root.dataset.calendarSlide = direction;
             grid.style.viewTransitionName = "calendar-grid";
             nameDates();
 
@@ -59,6 +66,7 @@
             transition.ready.catch(() => {});
             const finished = transition.finished.catch(() => {}).finally(() => {
                 root.classList.remove("calendar-grid-transition");
+                delete root.dataset.calendarSlide;
                 grid.style.viewTransitionName = "";
                 for (const label of named) {
                     label.style.viewTransitionName = "";
